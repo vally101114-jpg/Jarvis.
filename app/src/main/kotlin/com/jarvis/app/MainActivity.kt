@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onTranscriptReceived(sessionId: String, transcript: String) {
+            _messages.add(ChatMessage(sender = MessageSender.USER, text = transcript))
             _orbState = VoiceOrbState.THINKING
             _connectionStatus = "● Processing..."
         }
@@ -134,7 +135,20 @@ class MainActivity : ComponentActivity() {
             phoneToolExecutor = phoneToolExecutor,
             llmBackend = llmBackend,
             agentBackend = agentBackend,
-            sessionListener = voiceSessionListener
+            sessionListener = voiceSessionListener,
+            onSpeak = { text ->
+                runOnUiThread {
+                    _messages.add(ChatMessage(sender = MessageSender.JARVIS, text = text))
+                    _orbState = VoiceOrbState.SPEAKING
+                    _connectionStatus = "● Responding..."
+                }
+            },
+            onSpeechFinished = {
+                runOnUiThread {
+                    _orbState = VoiceOrbState.IDLE
+                    _connectionStatus = "● Ready"
+                }
+            }
         )
 
         speechToText.addListener(object : SpeechListener {
@@ -246,6 +260,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleTextInput(text: String) {
         _orbState = VoiceOrbState.THINKING
+        _messages.add(ChatMessage(sender = MessageSender.USER, text = text))
 
         val localAnswer = resolveLocally(text)
         if (localAnswer != null) {
