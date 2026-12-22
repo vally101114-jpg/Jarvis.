@@ -30,11 +30,18 @@ data class ToolModelActions(
     val downloadProgress: (String) -> Int?   // model name -> 0..100 or null if idle
 )
 
+data class ChatModelActions(
+    val onDownload: () -> Unit,
+    val isDownloaded: () -> Boolean,
+    val downloadProgress: () -> Int?
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     config: AgentConfigRepository,
     toolModelActions: ToolModelActions,
+    chatModelActions: ChatModelActions,
     onBack: () -> Unit
 ) {
     val darkBg = Color(0xFF0D1117)
@@ -87,6 +94,40 @@ fun SettingsScreen(
                 "Changes apply on next app start.",
                 color = Color(0xFF8B949E), fontSize = 12.sp
             )
+
+            Divider(color = Color(0xFF30363D))
+
+            // --- Conversational brain (Gemma 4 E2B) ---
+            SectionHeader("JARVIS Chat Brain", cyan)
+            Column(
+                Modifier.fillMaxWidth().background(panelBg).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Gemma 4 E2B · On-device AI", color = textWhite, fontWeight = FontWeight.Bold)
+                Text(
+                    if (chatModelActions.isDownloaded()) "Ready · works offline"
+                    else "Not installed · one-time download of about 2.4 GB",
+                    color = Color(0xFF8B949E), fontSize = 12.sp
+                )
+                val chatProgress = chatModelActions.downloadProgress()
+                if (chatProgress != null) {
+                    LinearProgressIndicator(
+                        progress = chatProgress / 100f,
+                        color = cyan,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("$chatProgress% downloaded", color = Color(0xFF8B949E), fontSize = 12.sp)
+                } else if (!chatModelActions.isDownloaded()) {
+                    Button(
+                        onClick = chatModelActions.onDownload,
+                        colors = ButtonDefaults.buttonColors(containerColor = cyan, contentColor = darkBg)
+                    ) { Text("Download brain (Wi-Fi recommended)") }
+                }
+                Text(
+                    "The model stays on this phone. Download it once; JARVIS can then answer without Internet.",
+                    color = Color(0xFF8B949E), fontSize = 12.sp
+                )
+            }
 
             Divider(color = Color(0xFF30363D))
 
