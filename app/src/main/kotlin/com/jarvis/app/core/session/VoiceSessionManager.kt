@@ -144,6 +144,11 @@ class VoiceSessionManager(
             return
         }
         val result = agent.run(contextWithMemories(transcript))
+        if (!result.success) {
+            Log.w(TAG, "Cloud agent failed; falling back to the on-device chat model.")
+            attemptLocalLLM(sessionId, transcript)
+            return
+        }
         memory.addAssistant(result.text)
         withContext(Dispatchers.Main) {
             say(result.text)
@@ -187,13 +192,15 @@ class VoiceSessionManager(
         }
     }
 
-    private fun attemptLocalLLM(sessionId: String, transcript: String) {
+    private suspend fun attemptLocalLLM(sessionId: String, transcript: String) {
         val backend = llmBackend ?: run {
-            say("I can't handle that yet. Try a phone command like set volume or open an app.")
+            withContext(Dispatchers.Main) {
+                say("Je ne peux pas encore répondre à cette demande. Vérifiez la configuration du cerveau dans les paramètres.")
+            }
             return
         }
-        scope.launch {
-            val result = backend.complete(transcript, memory.window().dropLast(1), memory.relevantMemories(transcript))
+        val result = backend.complete(transcript, memory.window().dropLast(1), memory.relevantMemories(transcript))
+        withContext(Dispatchers.Main) {
             when (result) {
                 is LLMResult.Text -> {
                     if (result.text.isNotBlank()) {
@@ -201,16 +208,22 @@ class VoiceSessionManager(
                         say(result.text)
                         sessionListener?.onActionExecuted(sessionId, ActionEvent.SpeakAction(result.text))
                     } else {
-                        say("I couldn't find an answer for that.")
+                        say("Je n'ai pas trouvé de réponse.")
                     }
                 }
                 is LLMResult.Unavailable -> {
-                    say("I don't have a local model or cloud key configured for that yet.")
+                    val french = transcript.any { it in "àâçéèêëîïôùûüÿœ" } ||
+                        transcript.contains("est-ce", ignoreCase = true) || transcript.contains("pourquoi", ignoreCase = true)
+                    val message = if (french) {
+                        "Je n'ai pas de cerveau local installé et le service en ligne est indisponible. Vérifiez votre connexion et la configuration du cerveau dans les paramètres."
+                    } else {
+                        "I couldn't reach the online brain, and no local chat model is installed yet. Check your connection and brain settings."
+                    }
+                    say(message)
                 }
             }
         }
     }
-
     private fun contextWithMemories(query: String): List<com.jarvis.app.core.memory.ChatTurn> {
         val remembered = memory.relevantMemories(query)
         val memoryTurns = remembered.map {
