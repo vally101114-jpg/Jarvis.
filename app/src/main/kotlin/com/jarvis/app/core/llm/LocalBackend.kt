@@ -42,7 +42,8 @@ class LocalBackend(
         val localPath = chatModelPath
         if (!localPath.isNullOrBlank() && java.io.File(localPath).exists()) {
             val localAnswer = tryGemmaChat(localPath, prompt, context, memories)
-            if (!localAnswer.isNullOrBlank()) return LLMResult.Text(localAnswer)
+            check(localAnswer.isNotBlank()) { "Gemma returned an empty response" }
+            return LLMResult.Text(localAnswer)
         }
 
         // Optional cloud fallback, only when the user configured a provider key.
@@ -61,16 +62,11 @@ class LocalBackend(
 
     private suspend fun tryGemmaChat(
         path: String, prompt: String, history: List<ChatTurn>, memories: List<String>
-    ): String? = try {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val runtime = chatRuntime ?: synchronized(this@LocalBackend) {
-                chatRuntime ?: GemmaChatRuntime(context, path).also { chatRuntime = it }
-            }
-            runtime.complete(prompt, history, memories)
+    ): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val runtime = chatRuntime ?: synchronized(this@LocalBackend) {
+            chatRuntime ?: GemmaChatRuntime(context, path).also { chatRuntime = it }
         }
-    } catch (e: Exception) {
-        Log.e(tag, "Gemma 4 chat inference failed: ${e.message}", e)
-        null
+        runtime.complete(prompt, history, memories)
     }
 
     fun close() {
