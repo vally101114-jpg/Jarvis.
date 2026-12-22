@@ -54,7 +54,7 @@ class LocalBackend(
     }
 
     override suspend fun completeTool(prompt: String, context: List<ChatTurn>): LLMResult {
-        val path = modelPath ?: return LLMResult.Unavailable
+        val path = modelPath?.takeIf { java.io.File(it).exists() } ?: return LLMResult.Unavailable
         val result = tryOnDevice(path, prompt, context)
         return if (result.isNullOrBlank()) LLMResult.Unavailable else LLMResult.Text(result)
     }
