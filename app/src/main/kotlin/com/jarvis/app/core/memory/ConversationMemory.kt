@@ -10,14 +10,14 @@ data class ChatTurn(val role: String, val content: String)
  * Recent turns survive app restarts; older user turns remain searchable as memory.
  */
 class ConversationMemory(
-    context: Context,
+    context: Context? = null,
     private val tokenBudget: Int = 1500
 ) {
-    private val store = PersistentMemoryStore(context)
+    private val store = context?.let { PersistentMemoryStore(it) }
     private val turns = ArrayDeque<ChatTurn>()
 
     init {
-        store.recent(MAX_TURNS).forEach { turns.addLast(it) }
+        store?.recent(MAX_TURNS)?.forEach { turns.addLast(it) }
     }
 
     fun addUser(text: String) = add("user", text)
@@ -29,7 +29,7 @@ class ConversationMemory(
     private fun add(role: String, content: String) {
         if (content.isBlank()) return
         turns.addLast(ChatTurn(role, content))
-        store.append(role, content)
+        store?.append(role, content)
         while (turns.size > MAX_TURNS) turns.removeFirst()
     }
 
@@ -46,11 +46,11 @@ class ConversationMemory(
     }
 
     /** Search the on-device journal for older details relevant to this request. */
-    fun relevantMemories(query: String): List<String> = store.search(query)
+    fun relevantMemories(query: String): List<String> = store?.search(query).orEmpty()
 
     fun clear() {
         turns.clear()
-        store.clear()
+        store?.clear()
     }
 
     private fun estimateTokens(text: String): Int = (text.length + 3) / 4
