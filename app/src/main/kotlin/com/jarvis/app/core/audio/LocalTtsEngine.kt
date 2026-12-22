@@ -33,7 +33,11 @@ class LocalTtsEngine(private val context: Context) : TextToSpeech.OnInitListener
         }
         val maleVoice = tts?.voices
             ?.filter { it.locale.language == preferredLocale.language }
-            ?.firstOrNull { it.name.contains("male", ignoreCase = true) || it.name.contains("mascul", ignoreCase = true) }
+            ?.firstOrNull {
+                val voiceName = it.name.lowercase(Locale.ROOT)
+                !voiceName.contains("female") &&
+                    (Regex("(^|[^a-z])male([^a-z]|$)").containsMatchIn(voiceName) || voiceName.contains("mascul"))
+            }
         if (maleVoice != null) {
             tts?.voice = maleVoice
             Log.i(TAG, "Selected male system voice: ${maleVoice.name}")
