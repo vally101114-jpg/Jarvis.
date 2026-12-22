@@ -14,8 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Gemma 4 chat inference through Google's LiteRT-LM Android runtime.
- * Engine initialization and inference are always kept off the UI thread.
+ * Gemma chat inference through Google's LiteRT-LM Android runtime.
+ * Engine initialization and inference are kept off the UI thread.
  */
 class GemmaChatRuntime(
     context: Context,
@@ -54,7 +54,8 @@ class GemmaChatRuntime(
                 maxOutputToken = 768
             )
             activeEngine.createConversation(config).use { conversation ->
-                conversation.sendMessage(prompt).text.trim()
+                val response = conversation.sendMessage(prompt)
+                response.toString().trim()
             }
         }
 
@@ -62,7 +63,7 @@ class GemmaChatRuntime(
         engine?.let { return it }
         synchronized(lock) {
             engine?.let { return it }
-            Log.i(TAG, "Initializing Gemma 4 LiteRT-LM engine")
+            Log.i(TAG, "Initializing Gemma LiteRT-LM engine")
             val created = Engine(
                 EngineConfig(
                     modelPath = modelPath,
