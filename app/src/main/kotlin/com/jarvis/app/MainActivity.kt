@@ -260,10 +260,10 @@ class MainActivity : ComponentActivity() {
 
     private fun handleTextInput(text: String) {
         _orbState = VoiceOrbState.THINKING
-        _messages.add(ChatMessage(sender = MessageSender.USER, text = text))
 
         val localAnswer = resolveLocally(text)
         if (localAnswer != null) {
+            _messages.add(ChatMessage(sender = MessageSender.USER, text = text))
             reply(localAnswer)
             return
         }
