@@ -33,6 +33,11 @@ class ModelDownloadWorker(
         if (target.exists() && target.length() > 0L) return@withContext Result.success()
 
         val partial = File(applicationContext.filesDir, "$fileName.part")
+        val legacyPartial = File(applicationContext.filesDir, "$fileName.tmp")
+        if (!partial.exists() && legacyPartial.exists()) {
+            // Preserve partial data created by the previous in-Activity downloader.
+            legacyPartial.renameTo(partial)
+        }
         try {
             setForeground(foregroundInfo(0, -1))
             val offset = partial.takeIf { it.exists() }?.length() ?: 0L
