@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import android.os.StatFs
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -30,7 +31,13 @@ class ModelDownloadWorker(
         val url = inputData.getString(KEY_URL) ?: return@withContext Result.failure()
         val fileName = inputData.getString(KEY_FILE_NAME) ?: return@withContext Result.failure()
         val target = File(applicationContext.filesDir, fileName)
-        if (target.exists() && target.length() > 0L) return@withContext Result.success()
+        val minimumModelBytes = if (fileName == ModelDownloader.CHAT_MODEL_FILENAME) {
+            100L * 1024L * 1024L
+        } else {
+            1L * 1024L * 1024L
+        }
+        if (target.exists() && target.length() >= minimumModelBytes) return@withContext Result.success()
+        if (target.exists()) target.delete()
 
         val partial = File(applicationContext.filesDir, "$fileName.part")
         val legacyPartial = File(applicationContext.filesDir, "$fileName.tmp")
@@ -63,6 +70,20 @@ class ModelDownloadWorker(
             val append = offset > 0L && response == HttpURLConnection.HTTP_PARTIAL
             val startBytes = if (append) offset else 0L
             val responseLength = connection.contentLengthLong
+            val contentType = connection.contentType.orEmpty().lowercase()
+            if (contentType.contains("text/html")) {
+                connection.disconnect()
+                partial.delete()
+                return@withContext Result.failure()
+            }
+            if (responseLength > 0L) {
+                val availableBytes = StatFs(applicationContext.filesDir.absolutePath).availableBytes
+                val requiredBytes = responseLength + 64L * 1024L * 1024L
+                if (availableBytes < requiredBytes) {
+                    connection.disconnect()
+                    return@withContext Result.failure()
+                }
+            }
             val totalBytes = if (responseLength > 0L) startBytes + responseLength else -1L
             var downloaded = startBytes
             var lastProgress = -1
@@ -83,10 +104,14 @@ class ModelDownloadWorker(
                         }
                     }
                 }
+                output.fd.sync()
             }
             connection.disconnect()
 
-            if (!partial.exists() || partial.length() == 0L) return@withContext Result.retry()
+            if (!partial.exists() || partial.length() < minimumModelBytes) {
+                partial.delete()
+                return@withContext Result.failure()
+            }
             if (totalBytes > 0L && partial.length() != totalBytes) return@withContext Result.retry()
             if (target.exists()) target.delete()
             if (!partial.renameTo(target)) {
