@@ -50,13 +50,7 @@ fun SettingsScreen(
     val textWhite = Color(0xFFF0F6FC)
 
     // Agent config state.
-    var baseUrl by remember { mutableStateOf(config.baseUrl) }
-    var apiKey by remember { mutableStateOf(config.apiKey ?: "") }
-    var model by remember { mutableStateOf(config.model) }
-    var fishAudioKey by remember { mutableStateOf(config.fishAudioApiKey ?: "") }
-
-    // Lists (re-read from repo on change).
-    var mcpServers by remember { mutableStateOf(config.getMcpServers()) }
+    // Only local models are configured here; no paid API credentials are requested.
     var toolModels by remember { mutableStateOf(config.getToolModels()) }
 
     Scaffold(
@@ -78,54 +72,16 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // --- Intelligent agent model ---
-            SectionHeader("Intelligent Agent", cyan)
-            DarkField("Base URL", baseUrl, panelBg, textWhite, cyan) { baseUrl = it }
-            DarkField("API Key", apiKey, panelBg, textWhite, cyan, isPassword = true) { apiKey = it }
-            DarkField("Model", model, panelBg, textWhite, cyan) { model = it }
-            Button(
-                onClick = {
-                    config.baseUrl = baseUrl
-                    config.apiKey = apiKey
-                    config.model = model
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = cyan, contentColor = darkBg)
-            ) { Text("Save agent config") }
-            Text(
-                "Changes apply on next app start.",
-                color = Color(0xFF8B949E), fontSize = 12.sp
-            )
-
-            Divider(color = Color(0xFF30363D))
-
-            // --- JARVIS voice ---
-            SectionHeader("JARVIS Voice · Fish Audio", cyan)
-            Text(
-                "Selected voice: SUPER AI ASSISTANT - Jarvis",
-                color = textWhite, fontWeight = FontWeight.Medium
-            )
-            DarkField("Fish Audio API Key", fishAudioKey, panelBg, textWhite, cyan, isPassword = true) { fishAudioKey = it }
-            Button(
-                onClick = { config.fishAudioApiKey = fishAudioKey },
-                colors = ButtonDefaults.buttonColors(containerColor = cyan, contentColor = darkBg)
-            ) { Text("Save voice settings") }
-            Text(
-                "Requires a Fish Audio API key and Internet. The key is stored encrypted on this phone. Android TTS remains the offline fallback.",
-                color = Color(0xFF8B949E), fontSize = 12.sp
-            )
-
-            Divider(color = Color(0xFF30363D))
-
             // --- Conversational brain (Gemma 4 E2B) ---
             SectionHeader("JARVIS Chat Brain", cyan)
             Column(
                 Modifier.fillMaxWidth().background(panelBg).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Gemma 4 E2B · On-device AI", color = textWhite, fontWeight = FontWeight.Bold)
+                Text("Gemma 4 E2B · Intelligence locale", color = textWhite, fontWeight = FontWeight.Bold)
                 Text(
-                    if (chatModelActions.isDownloaded()) "Ready · works offline"
-                    else "Not installed · large one-time download; progress is saved",
+                    if (chatModelActions.isDownloaded()) "Prêt · fonctionne hors ligne"
+                    else "Non installé · téléchargement gratuit, reprise possible",
                     color = Color(0xFF8B949E), fontSize = 12.sp
                 )
                 val chatProgress = chatModelActions.downloadProgress()
@@ -140,32 +96,18 @@ fun SettingsScreen(
                     Button(
                         onClick = chatModelActions.onDownload,
                         colors = ButtonDefaults.buttonColors(containerColor = cyan, contentColor = darkBg)
-                    ) { Text("Download / resume brain") }
+                    ) { Text("Télécharger le cerveau") }
                 }
                 Text(
-                    "The download continues if you close JARVIS. Partial data is kept so an interrupted download can resume.",
+                    "Le téléchargement peut reprendre après une interruption.",
                     color = Color(0xFF8B949E), fontSize = 12.sp
                 )
             }
 
             Divider(color = Color(0xFF30363D))
 
-            // --- MCP servers ---
-            SectionHeader("MCP Servers", cyan)
-            mcpServers.forEach { s ->
-                RowItem("${s.name}  ·  ${s.url}", panelBg, textWhite) {
-                    config.removeMcpServer(s.name); mcpServers = config.getMcpServers()
-                }
-            }
-            AddMcpForm(panelBg, textWhite, cyan) { name, url, key ->
-                config.addMcpServer(McpServer(name, url, key.ifBlank { null }))
-                mcpServers = config.getMcpServers()
-            }
-
-            Divider(color = Color(0xFF30363D))
-
             // --- Tool-call models ---
-            SectionHeader("On-device Tool Models", cyan)
+            SectionHeader("Modèles locaux", cyan)
             toolModels.forEach { m ->
                 val progress = toolModelActions.downloadProgress(m.name)
                 val downloaded = toolModelActions.isDownloaded(m)
@@ -188,11 +130,11 @@ fun SettingsScreen(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!downloaded) TextButton(onClick = { toolModelActions.onDownload(m) }) {
-                            Text("Download", color = cyan)
+                            Text("Télécharger", color = cyan)
                         }
                         if (downloaded && !m.active) TextButton(onClick = {
                             config.setActiveToolModel(m.name); toolModels = config.getToolModels()
-                        }) { Text("Set active", color = cyan) }
+                        }) { Text("Activer", color = cyan) }
                     }
                 }
             }
@@ -237,23 +179,6 @@ private fun RowItem(text: String, panelBg: Color, textWhite: Color, onDelete: ()
     ) {
         Text(text, color = textWhite, modifier = Modifier.weight(1f))
         IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Delete", tint = Color(0xFFF85149)) }
-    }
-}
-
-@Composable
-private fun AddMcpForm(panelBg: Color, textWhite: Color, cyan: Color, onAdd: (String, String, String) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var url by remember { mutableStateOf("") }
-    var key by remember { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DarkField("Name", name, panelBg, textWhite, cyan) { name = it }
-        DarkField("URL (…/mcp)", url, panelBg, textWhite, cyan) { url = it }
-        DarkField("API key (optional)", key, panelBg, textWhite, cyan, isPassword = true) { key = it }
-        Button(
-            enabled = name.isNotBlank() && url.isNotBlank(),
-            onClick = { onAdd(name, url, key); name = ""; url = ""; key = "" },
-            colors = ButtonDefaults.buttonColors(containerColor = cyan, contentColor = Color(0xFF0D1117))
-        ) { Text("Add MCP server") }
     }
 }
 
