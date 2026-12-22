@@ -127,7 +127,7 @@ class VoiceSessionManager(
      */
     private suspend fun tryOnDeviceTool(sessionId: String, transcript: String): Boolean {
         val backend = llmBackend ?: return false
-        val result = backend.completeTool(transcript, memory.window())
+        val result = backend.completeTool(transcript, memory.window().dropLast(1))
         val text = (result as? LLMResult.Text)?.text ?: return false
         val action = PhoneToolJsonParser.parse(text) ?: return false
         withContext(Dispatchers.Main) { executeLocalTool(sessionId, action) }
@@ -192,7 +192,7 @@ class VoiceSessionManager(
             return
         }
         scope.launch {
-            val result = backend.complete(transcript, memory.window(), memory.relevantMemories(transcript))
+            val result = backend.complete(transcript, memory.window().dropLast(1), memory.relevantMemories(transcript))
             when (result) {
                 is LLMResult.Text -> {
                     if (result.text.isNotBlank()) {
