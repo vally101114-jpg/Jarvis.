@@ -40,6 +40,7 @@ import com.jarvis.app.ui.VoiceOrbState
 import java.text.SimpleDateFormat
 import java.util.*
 
+import androidx.compose.ui.unit.dp
 class MainActivity : ComponentActivity() {
 
     private lateinit var audioFeedback: LocalAudioFeedback
@@ -96,98 +97,113 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // Initialize configuration before components that read it.
-        agentConfig = AgentConfigRepository(this)
-        audioFeedback = LocalAudioFeedback()
-        ttsEngine = LocalTtsEngine(this)
-        phoneToolExecutor = InMemoryPhoneToolExecutor(this, InstalledAppLauncher(this))
-        speechToText = AndroidSpeechToText(this)
-
-        val modelDownloader = ModelDownloader(this)
-        val modelPath = modelDownloader.modelFile.absolutePath
-
-        // On-device tool model (B): prefer an active configured model, else the bundled default.
-        val activeModel = agentConfig.activeToolModel()
-        val toolModelPath = activeModel?.let {
-            java.io.File(filesDir, it.fileName).takeIf { f -> f.exists() && f.length() > 0 }?.absolutePath
-        } ?: modelPath
-
-        llmBackend = LocalBackend(
-            context = this,
-            modelPath = toolModelPath,
-            chatModelPath = java.io.File(filesDir, ModelDownloader.CHAT_MODEL_FILENAME).absolutePath,
-            geminiKey = BuildConfig.JARVIS_GEMINI_API_KEY.ifEmpty { null },
-            openaiKey = BuildConfig.JARVIS_OPENAI_API_KEY.ifEmpty { null },
-            anthropicKey = BuildConfig.JARVIS_ANTHROPIC_API_KEY.ifEmpty { null }
-        )
-
-        // Cloud agent (A): tool loop + MCP memory. Only if a key is configured.
-        val mcpClients = agentConfig.getMcpServers().map { com.jarvis.app.core.mcp.McpClient(it) }
-        val agentBackend = if (agentConfig.hasAgent) {
-            AgentBackend(agentConfig, phoneToolExecutor, mcpClients)
-        } else null
-
-        voiceSession = VoiceSessionManager(
-            context = this,
-            audioFeedback = audioFeedback,
-            ttsEngine = ttsEngine,
-            phoneToolExecutor = phoneToolExecutor,
-            llmBackend = llmBackend,
-            agentBackend = agentBackend,
-            sessionListener = voiceSessionListener,
-            onSpeak = { text ->
-                runOnUiThread {
-                    _messages.add(ChatMessage(sender = MessageSender.JARVIS, text = text))
-                    _orbState = VoiceOrbState.SPEAKING
-                    _connectionStatus = "● Responding..."
+        try {
+    
+            // Initialize configuration before components that read it.
+            agentConfig = AgentConfigRepository(this)
+            audioFeedback = LocalAudioFeedback()
+            ttsEngine = LocalTtsEngine(this)
+            phoneToolExecutor = InMemoryPhoneToolExecutor(this, InstalledAppLauncher(this))
+            speechToText = AndroidSpeechToText(this)
+    
+            val modelDownloader = ModelDownloader(this)
+            val modelPath = modelDownloader.modelFile.absolutePath
+    
+            // On-device tool model (B): prefer an active configured model, else the bundled default.
+            val activeModel = agentConfig.activeToolModel()
+            val toolModelPath = activeModel?.let {
+                java.io.File(filesDir, it.fileName).takeIf { f -> f.exists() && f.length() > 0 }?.absolutePath
+            } ?: modelPath
+    
+            llmBackend = LocalBackend(
+                context = this,
+                modelPath = toolModelPath,
+                chatModelPath = java.io.File(filesDir, ModelDownloader.CHAT_MODEL_FILENAME).absolutePath,
+                geminiKey = BuildConfig.JARVIS_GEMINI_API_KEY.ifEmpty { null },
+                openaiKey = BuildConfig.JARVIS_OPENAI_API_KEY.ifEmpty { null },
+                anthropicKey = BuildConfig.JARVIS_ANTHROPIC_API_KEY.ifEmpty { null }
+            )
+    
+            // Cloud agent (A): tool loop + MCP memory. Only if a key is configured.
+            val mcpClients = agentConfig.getMcpServers().map { com.jarvis.app.core.mcp.McpClient(it) }
+            val agentBackend = if (agentConfig.hasAgent) {
+                AgentBackend(agentConfig, phoneToolExecutor, mcpClients)
+            } else null
+    
+            voiceSession = VoiceSessionManager(
+                context = this,
+                audioFeedback = audioFeedback,
+                ttsEngine = ttsEngine,
+                phoneToolExecutor = phoneToolExecutor,
+                llmBackend = llmBackend,
+                agentBackend = agentBackend,
+                sessionListener = voiceSessionListener,
+                onSpeak = { text ->
+                    runOnUiThread {
+                        _messages.add(ChatMessage(sender = MessageSender.JARVIS, text = text))
+                        _orbState = VoiceOrbState.SPEAKING
+                        _connectionStatus = "● Responding..."
+                    }
+                },
+                onSpeechFinished = {
+                    runOnUiThread {
+                        _orbState = VoiceOrbState.IDLE
+                        _connectionStatus = "● Ready"
+                    }
                 }
-            },
-            onSpeechFinished = {
-                runOnUiThread {
+            )
+    
+            speechToText.addListener(object : SpeechListener {
+                override fun onResults(text: String) {
+                    voiceSession.processTranscript(text)
+                }
+                override fun onError(message: String) {
                     _orbState = VoiceOrbState.IDLE
-                    _connectionStatus = "● Ready"
+                    _connectionStatus = "● STT error"
+                    reply("Speech error: $message")
+                }
+                override fun onEndOfSpeech() {}
+            })
+    
+            _messages.add(ChatMessage(
+                sender = MessageSender.JARVIS,
+                text = "JARVIS est en ligne. Touchez la sphère pour me parler."
+            ))
+    
+            setContent {
+                var showSettings by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                if (showSettings) {
+                    com.jarvis.app.ui.SettingsScreen(
+                        config = agentConfig,
+                        toolModelActions = buildToolModelActions(),
+                        chatModelActions = buildChatModelActions(),
+                        onBack = { showSettings = false }
+                    )
+                } else {
+                    ChatScreen(
+                        messages = _messages,
+                        orbState = _orbState,
+                        connectionStatus = _connectionStatus,
+                        onSendMessage = { text -> handleTextInput(text) },
+                        onMicClicked = { triggerVoiceTurn() },
+                        onSettingsClicked = { showSettings = true }
+                    )
                 }
             }
-        )
-
-        speechToText.addListener(object : SpeechListener {
-            override fun onResults(text: String) {
-                voiceSession.processTranscript(text)
-            }
-            override fun onError(message: String) {
-                _orbState = VoiceOrbState.IDLE
-                _connectionStatus = "● STT error"
-                reply("Speech error: $message")
-            }
-            override fun onEndOfSpeech() {}
-        })
-
-        _messages.add(ChatMessage(
-            sender = MessageSender.JARVIS,
-            text = "JARVIS est en ligne. Touchez la sphère pour me parler."
-        ))
-
-        setContent {
-            var showSettings by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-            if (showSettings) {
-                com.jarvis.app.ui.SettingsScreen(
-                    config = agentConfig,
-                    toolModelActions = buildToolModelActions(),
-                    chatModelActions = buildChatModelActions(),
-                    onBack = { showSettings = false }
-                )
-            } else {
-                ChatScreen(
-                    messages = _messages,
-                    orbState = _orbState,
-                    connectionStatus = _connectionStatus,
-                    onSendMessage = { text -> handleTextInput(text) },
-                    onMicClicked = { triggerVoiceTurn() },
-                    onSettingsClicked = { showSettings = true }
-                )
+        } catch (error: Throwable) {
+            android.util.Log.e("JARVIS", "Startup initialization failed", error)
+            setContent {
+                androidx.compose.material3.MaterialTheme {
+                    androidx.compose.material3.Surface {
+                        androidx.compose.material3.Text(
+                            text = "JARVIS est ouvert, mais un composant n'a pas pu démarrer. Réessayez de relancer l'application.",
+                            modifier = androidx.compose.ui.Modifier.padding(24.dp)
+                        )
+                    }
+                }
             }
         }
+
     }
 
     // Download progress per tool-model name, observed by the settings screen.
