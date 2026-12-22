@@ -215,7 +215,12 @@ class VoiceSessionManager(
         val memoryTurns = remembered.map {
             com.jarvis.app.core.memory.ChatTurn("assistant", "[Relevant memory from an earlier conversation: $it]")
         }
-        return memory.window() + memoryTurns
+        val recent = memory.window()
+        return if (recent.lastOrNull()?.role == "user") {
+            recent.dropLast(1) + memoryTurns + recent.takeLast(1)
+        } else {
+            recent + memoryTurns
+        }
     }
 
     fun stopSession() {
