@@ -23,6 +23,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import com.jarvis.app.core.weather.WeatherService
+import com.jarvis.app.core.weather.WeatherSummary
+import kotlinx.coroutines.launch
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -69,6 +77,26 @@ fun ChatScreen(
     val context = LocalContext.current
     var battery by remember { mutableIntStateOf(0) }
     var network by remember { mutableStateOf("—") }
+    var weather by remember { mutableStateOf<WeatherSummary?>(null) }
+    var weatherMessage by remember { mutableStateOf("ACTIVER") }
+    val scope = rememberCoroutineScope()
+    fun refreshWeather() {
+        scope.launch {
+            weatherMessage = "…"
+            weather = WeatherService.current(context)
+            weatherMessage = if (weather == null) "INDISPONIBLE" else weather!!.compact
+        }
+    }
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) refreshWeather() else weatherMessage = "REFUSÉ"
+    }
+    LaunchedEffect(Unit) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            refreshWeather()
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -114,6 +142,18 @@ fun ChatScreen(
                 SystemInfoPanel("BATTERIE", if (battery > 0) "$battery%" else "—", Modifier.weight(1f))
                 SystemInfoPanel("RÉSEAU", network, Modifier.weight(1f))
                 SystemInfoPanel("DATE", SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date()).uppercase(), Modifier.weight(1f))
+                SystemInfoPanel(
+                    "MÉTÉO",
+                    weather?.compact ?: weatherMessage,
+                    Modifier.weight(1f).clickable {
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                            refreshWeather()
+                        } else {
+                            locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        }
+                    },
+                    weather?.description
+                )
             }
 
             Spacer(Modifier.weight(1f))
@@ -253,7 +293,7 @@ fun GlowingOrb(state: VoiceOrbState, onMicClicked: () -> Unit) {
 
 
 @Composable
-private fun SystemInfoPanel(label: String, value: String, modifier: Modifier = Modifier) {
+private fun SystemInfoPanel(label: String, value: String, modifier: Modifier = Modifier, subtitle: String? = null) {
     Column(
         modifier = modifier
             .background(Color(0xFF0B1B29), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
@@ -264,5 +304,8 @@ private fun SystemInfoPanel(label: String, value: String, modifier: Modifier = M
         Text(label, color = Color(0xFF5C91A7), fontSize = 8.sp, letterSpacing = 1.2.sp)
         Spacer(Modifier.height(4.dp))
         Text(value, color = Color(0xFFBDEFFF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        if (!subtitle.isNullOrBlank()) {
+            Text(subtitle, color = Color(0xFF7895A8), fontSize = 8.sp, maxLines = 1)
+        }
     }
 }
