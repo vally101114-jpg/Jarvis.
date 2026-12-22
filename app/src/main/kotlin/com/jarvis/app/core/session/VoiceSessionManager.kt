@@ -46,7 +46,8 @@ class VoiceSessionManager(
     private val agentBackend: AgentBackend? = null,
     private val sessionListener: VoiceSessionListener? = null,
     // Fires with every assistant reply just before TTS, so UIs can show it. TTS still handled here.
-    private val onSpeak: ((String) -> Unit)? = null
+    private val onSpeak: ((String) -> Unit)? = null,
+    private val onSpeechFinished: (() -> Unit)? = null
 ) {
     private val toolRegistry = PhoneToolRegistry(phoneToolExecutor)
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -59,7 +60,7 @@ class VoiceSessionManager(
     /** Single place all spoken replies go through: mirror to any UI, then TTS. */
     private fun say(text: String) {
         onSpeak?.invoke(text)
-        ttsEngine.speak(text)
+        ttsEngine.speak(text, onDone = { onSpeechFinished?.invoke() })
     }
 
     /**
