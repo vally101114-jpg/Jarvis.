@@ -54,7 +54,7 @@ class VoiceSessionManager(
     private var isSessionActive = false
 
     // Token-bounded conversation window shared by every response path.
-    private val memory = ConversationMemory()
+    private val memory = ConversationMemory(context)
 
     /** Single place all spoken replies go through: mirror to any UI, then TTS. */
     private fun say(text: String) {
@@ -127,7 +127,7 @@ class VoiceSessionManager(
      */
     private suspend fun tryOnDeviceTool(sessionId: String, transcript: String): Boolean {
         val backend = llmBackend ?: return false
-        val result = backend.complete(transcript, memory.window())
+        val result = backend.completeTool(transcript, memory.window())
         val text = (result as? LLMResult.Text)?.text ?: return false
         val action = PhoneToolJsonParser.parse(text) ?: return false
         withContext(Dispatchers.Main) { executeLocalTool(sessionId, action) }
@@ -142,7 +142,7 @@ class VoiceSessionManager(
             attemptLocalLLM(sessionId, transcript)
             return
         }
-        val result = agent.run(memory.window())
+        val result = agent.run(contextWithMemories(transcript))
         memory.addAssistant(result.text)
         withContext(Dispatchers.Main) {
             say(result.text)
@@ -192,7 +192,7 @@ class VoiceSessionManager(
             return
         }
         scope.launch {
-            val result = backend.complete(transcript, memory.window())
+            val result = backend.complete(transcript, memory.window(), memory.relevantMemories(transcript))
             when (result) {
                 is LLMResult.Text -> {
                     if (result.text.isNotBlank()) {
@@ -208,6 +208,14 @@ class VoiceSessionManager(
                 }
             }
         }
+    }
+
+    private fun contextWithMemories(query: String): List<com.jarvis.app.core.memory.ChatTurn> {
+        val remembered = memory.relevantMemories(query)
+        val memoryTurns = remembered.map {
+            com.jarvis.app.core.memory.ChatTurn("assistant", "[Relevant memory from an earlier conversation: $it]")
+        }
+        return memory.window() + memoryTurns
     }
 
     fun stopSession() {
