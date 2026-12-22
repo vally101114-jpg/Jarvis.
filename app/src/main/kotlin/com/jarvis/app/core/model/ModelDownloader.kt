@@ -47,13 +47,18 @@ class ModelDownloader(private val context: Context) {
     fun download(url: String = DEFAULT_URL, callback: ModelDownloadCallback) =
         downloadTo(url, MODEL_FILENAME, callback)
 
+    private fun minimumBytes(fileName: String): Long =
+        if (fileName == CHAT_MODEL_FILENAME) 100L * 1024L * 1024L else 1L * 1024L * 1024L
+
     fun downloadTo(url: String, fileName: String, callback: ModelDownloadCallback) {
         val target = File(context.filesDir, fileName)
-        if (target.exists() && target.length() > 0L) {
+        if (target.exists() && target.length() >= minimumBytes(fileName)) {
             callback.onProgress(DownloadState(100, target.length(), target.length(), DownloadState.Status.SUCCESS))
             callback.onComplete(target)
             return
         }
+        // A short/corrupt leftover must never be treated as an installed model.
+        if (target.exists()) target.delete()
 
         val uniqueName = "jarvis-model-$fileName"
         val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
