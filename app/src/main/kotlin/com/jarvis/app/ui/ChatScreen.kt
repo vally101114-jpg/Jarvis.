@@ -138,27 +138,6 @@ fun ChatScreen(
                 }
             }
 
-            Row(
-                Modifier.fillMaxWidth().padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SystemInfoPanel("BATTERIE", if (battery > 0) "$battery%" else "—", Modifier.weight(1f))
-                SystemInfoPanel("RÉSEAU", network, Modifier.weight(1f))
-                SystemInfoPanel("DATE", SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date()).uppercase(), Modifier.weight(1f))
-                SystemInfoPanel(
-                    "MÉTÉO",
-                    weather?.compact ?: weatherMessage,
-                    Modifier.weight(1f).clickable {
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                            refreshWeather()
-                        } else {
-                            locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                        }
-                    },
-                    weather?.description
-                )
-            }
-
             Spacer(Modifier.weight(1f))
             Text(
                 when (orbState) {
@@ -171,7 +150,27 @@ fun ChatScreen(
                 fontSize = 11.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Medium
             )
             Spacer(Modifier.height(20.dp))
-            GlowingOrb(state = orbState, onMicClicked = onMicClicked)
+            Box(
+                Modifier.fillMaxWidth().height(330.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                GlowingOrb(state = orbState, onMicClicked = onMicClicked)
+                HologramReadout("BATTERIE", if (battery > 0) "$battery%" else "—",
+                    Modifier.align(Alignment.TopStart).padding(start = 2.dp, top = 10.dp))
+                HologramReadout("RÉSEAU", network,
+                    Modifier.align(Alignment.TopEnd).padding(end = 2.dp, top = 10.dp), end = true)
+                HologramReadout("MÉTÉO", weather?.compact ?: weatherMessage,
+                    Modifier.align(Alignment.BottomStart).padding(start = 2.dp, bottom = 10.dp),
+                    subtitle = weather?.description, onClick = {
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                            refreshWeather()
+                        } else {
+                            locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        }
+                    })
+                HologramReadout("DATE", SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date()).uppercase(),
+                    Modifier.align(Alignment.BottomEnd).padding(end = 2.dp, bottom = 10.dp), end = true)
+            }
             Spacer(Modifier.height(24.dp))
             Text(
                 when (orbState) {
@@ -296,17 +295,22 @@ fun GlowingOrb(state: VoiceOrbState, onMicClicked: () -> Unit) {
 
 
 @Composable
-private fun SystemInfoPanel(label: String, value: String, modifier: Modifier = Modifier, subtitle: String? = null) {
+private fun HologramReadout(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    end: Boolean = false,
+    subtitle: String? = null,
+    onClick: (() -> Unit)? = null
+) {
     Column(
         modifier = modifier
-            .background(Color(0xFF0B1B29), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-            .border(1.dp, Color(0xFF1C5268), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .widthIn(max = 104.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        horizontalAlignment = if (end) Alignment.End else Alignment.Start
     ) {
-        Text(label, color = Color(0xFF5C91A7), fontSize = 8.sp, letterSpacing = 1.2.sp)
-        Spacer(Modifier.height(4.dp))
-        Text(value, color = Color(0xFFBDEFFF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, color = Color(0xFF4F9DB7), fontSize = 8.sp, letterSpacing = 1.6.sp)
+        Text(value, color = Color(0xFFD2F7FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         if (!subtitle.isNullOrBlank()) {
             Text(subtitle, color = Color(0xFF7895A8), fontSize = 8.sp, maxLines = 1)
         }
