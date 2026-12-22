@@ -34,6 +34,7 @@ class AgentConfigRepository(context: Context) {
         private const val PREFS_NAME = "jarvis_agent_config"
         private const val KEY_BASE_URL = "agentBaseUrl"
         private const val KEY_API_KEY = "agentApiKey"
+        private const val KEY_FISH_AUDIO_API_KEY = "fishAudioApiKey"
         private const val KEY_MODEL = "agentModel"
         private const val KEY_MCP_SERVERS = "mcpServers"
         private const val KEY_TOOL_MODELS = "toolModels"
@@ -68,6 +69,11 @@ class AgentConfigRepository(context: Context) {
         set(v) = prefs.edit().putString(KEY_MODEL, v.trim()).apply()
 
     val hasAgent: Boolean get() = !apiKey.isNullOrBlank()
+
+    /** Fish Audio key is encrypted with the same app-private preferences. */
+    var fishAudioApiKey: String?
+        get() = prefs.getString(KEY_FISH_AUDIO_API_KEY, null)?.takeUnless { it.isBlank() }
+        set(v) = prefs.edit().putString(KEY_FISH_AUDIO_API_KEY, v?.trim().orEmpty()).apply()
 
     // --- MCP servers ---
     fun getMcpServers(): List<McpServer> {
