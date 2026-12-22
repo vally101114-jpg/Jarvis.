@@ -208,7 +208,7 @@ class MainActivity : ComponentActivity() {
                 })
             },
             onDelete = { m -> java.io.File(filesDir, m.fileName).delete() },
-            isDownloaded = { m -> java.io.File(filesDir, m.fileName).let { it.exists() && it.length() > 0 } },
+            isDownloaded = { m -> java.io.File(filesDir, m.fileName).let { it.isFile && it.length() >= 1L * 1024L * 1024L } },
             downloadProgress = { name -> _downloadProgress[name] }
         )
     }
@@ -232,7 +232,7 @@ class MainActivity : ComponentActivity() {
                 )
             },
             isDownloaded = {
-                java.io.File(filesDir, ModelDownloader.CHAT_MODEL_FILENAME).let { it.exists() && it.length() > 0 }
+                java.io.File(filesDir, ModelDownloader.CHAT_MODEL_FILENAME).let { it.isFile && it.length() >= 100L * 1024L * 1024L }
             },
             downloadProgress = { _chatDownloadProgress }
         )
