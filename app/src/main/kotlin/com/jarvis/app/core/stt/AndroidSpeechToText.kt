@@ -43,15 +43,28 @@ class AndroidSpeechToText(
 
         if (isListening) return  // already active; ignore rapid re-taps
 
-        ensureRecognizer()
-        val intent = RecognizerIntent.ACTION_RECOGNIZE_SPEECH.let {
-            Intent(it).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            }
+        if (!SpeechRecognizer.isRecognitionAvailable(appContext)) {
+            listeners.forEach { it.onError("Aucun service de reconnaissance vocale disponible") }
+            return
         }
-        isListening = true
-        _recognizer?.startListening(intent)
+
+        ensureRecognizer()
+        val language = if (java.util.Locale.getDefault().language == "fr") "fr-CA" else "en-US"
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+        }
+        try {
+            isListening = true
+            _recognizer?.startListening(intent)
+        } catch (e: Exception) {
+            isListening = false
+            listeners.forEach { it.onError("Impossible de démarrer le microphone : " + (e.localizedMessage ?: "erreur inconnue")) }
+        }
     }
 
     fun stopListening() {
@@ -103,8 +116,8 @@ class AndroidSpeechToText(
             SpeechRecognizer.ERROR_NO_MATCH -> "No match found"
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Recognizer busy"
             SpeechRecognizer.ERROR_SERVER -> "Server error"
-            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech input"
-            else -> "Recognition error ($errorCode)"
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Aucune parole détectée. Réessayez."
+            else -> "Erreur de reconnaissance vocale ($errorCode)"
         }
         listeners.forEach { it.onError(message) }
     }
