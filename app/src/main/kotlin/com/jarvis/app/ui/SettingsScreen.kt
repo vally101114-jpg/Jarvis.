@@ -53,6 +53,7 @@ fun SettingsScreen(
     var baseUrl by remember { mutableStateOf(config.baseUrl) }
     var apiKey by remember { mutableStateOf(config.apiKey ?: "") }
     var model by remember { mutableStateOf(config.model) }
+    var fishAudioKey by remember { mutableStateOf(config.fishAudioApiKey ?: "") }
 
     // Lists (re-read from repo on change).
     var mcpServers by remember { mutableStateOf(config.getMcpServers()) }
@@ -97,6 +98,24 @@ fun SettingsScreen(
 
             Divider(color = Color(0xFF30363D))
 
+            // --- JARVIS voice ---
+            SectionHeader("JARVIS Voice · Fish Audio", cyan)
+            Text(
+                "Selected voice: SUPER AI ASSISTANT - Jarvis",
+                color = textWhite, fontWeight = FontWeight.Medium
+            )
+            DarkField("Fish Audio API Key", fishAudioKey, panelBg, textWhite, cyan, isPassword = true) { fishAudioKey = it }
+            Button(
+                onClick = { config.fishAudioApiKey = fishAudioKey },
+                colors = ButtonDefaults.buttonColors(containerColor = cyan, contentColor = darkBg)
+            ) { Text("Save voice settings") }
+            Text(
+                "Requires a Fish Audio API key and Internet. The key is stored encrypted on this phone. Android TTS remains the offline fallback.",
+                color = Color(0xFF8B949E), fontSize = 12.sp
+            )
+
+            Divider(color = Color(0xFF30363D))
+
             // --- Conversational brain (Gemma 4 E2B) ---
             SectionHeader("JARVIS Chat Brain", cyan)
             Column(
@@ -106,7 +125,7 @@ fun SettingsScreen(
                 Text("Gemma 4 E2B · On-device AI", color = textWhite, fontWeight = FontWeight.Bold)
                 Text(
                     if (chatModelActions.isDownloaded()) "Ready · works offline"
-                    else "Not installed · one-time download of about 2.4 GB",
+                    else "Not installed · large one-time download; progress is saved",
                     color = Color(0xFF8B949E), fontSize = 12.sp
                 )
                 val chatProgress = chatModelActions.downloadProgress()
@@ -121,10 +140,10 @@ fun SettingsScreen(
                     Button(
                         onClick = chatModelActions.onDownload,
                         colors = ButtonDefaults.buttonColors(containerColor = cyan, contentColor = darkBg)
-                    ) { Text("Download brain (Wi-Fi recommended)") }
+                    ) { Text("Download / resume brain") }
                 }
                 Text(
-                    "The model stays on this phone. Download it once; JARVIS can then answer without Internet.",
+                    "The download continues if you close JARVIS. Partial data is kept so an interrupted download can resume.",
                     color = Color(0xFF8B949E), fontSize = 12.sp
                 )
             }
