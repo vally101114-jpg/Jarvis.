@@ -1,12 +1,13 @@
 package com.jarvis.app.core.model
 
 import android.content.Context
-import android.util.Log
+import androidx.lifecycle.Observer
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import java.io.File
-import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.concurrent.Executors
 
 data class DownloadState(
     val progress: Int,
@@ -22,11 +23,11 @@ interface ModelDownloadCallback {
     fun onComplete(file: File?)
 }
 
+/**
+ * Downloads are managed by WorkManager, not by an Activity-owned thread.
+ * They continue if JARVIS is closed, survive process death, and resume partial files.
+ */
 class ModelDownloader(private val context: Context) {
-
-    private val tag = "ModelDownloader"
-    private val executor = Executors.newSingleThreadExecutor()
-    private var activeJob: Thread? = null
 
     companion object {
         const val MODEL_FILENAME = "mobile-actions_q8_ekv1024.litertlm"
@@ -43,95 +44,63 @@ class ModelDownloader(private val context: Context) {
 
     fun getModelPath(): String? = if (isDownloaded) modelFile.absolutePath else null
 
-    fun download(
-        url: String = DEFAULT_URL,
-        callback: ModelDownloadCallback
-    ) = downloadTo(url, MODEL_FILENAME, callback)
+    fun download(url: String = DEFAULT_URL, callback: ModelDownloadCallback) =
+        downloadTo(url, MODEL_FILENAME, callback)
 
-    /** Downloads [url] into filesDir/[fileName]. Used for user-added tool models. */
-    fun downloadTo(
-        url: String,
-        fileName: String,
-        callback: ModelDownloadCallback
-    ) {
+    fun downloadTo(url: String, fileName: String, callback: ModelDownloadCallback) {
         val target = File(context.filesDir, fileName)
-        if (target.exists() && target.length() > 0) {
+        if (target.exists() && target.length() > 0L) {
+            callback.onProgress(DownloadState(100, target.length(), target.length(), DownloadState.Status.SUCCESS))
             callback.onComplete(target)
             return
         }
 
-        activeJob?.let { if (it.isAlive) return }
+        val uniqueName = "jarvis-model-$fileName"
+        val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
+            .setInputData(
+                Data.Builder()
+                    .putString(ModelDownloadWorker.KEY_URL, url)
+                    .putString(ModelDownloadWorker.KEY_FILE_NAME, fileName)
+                    .build()
+            )
+            .build()
 
-        callback.onProgress(DownloadState(0, 0L, -1L, DownloadState.Status.DOWNLOADING))
+        val workManager = WorkManager.getInstance(context.applicationContext)
+        workManager.enqueueUniqueWork(uniqueName, ExistingWorkPolicy.KEEP, request)
 
-        val job = Thread {
-            try {
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 15000
-                    readTimeout = 60000
-                    setRequestProperty("User-Agent", "Jarvis/1.0")
-                }
-
-                if (conn.responseCode != 200) {
-                    callback.onProgress(DownloadState(0, 0L, -1L, DownloadState.Status.FAILED))
-                    callback.onComplete(null)
-                    conn.disconnect()
-                    return@Thread
-                }
-
-                val total = conn.contentLengthLong
-                val tmpFile = File(context.filesDir, "$fileName.tmp")
-                var downloaded = 0L
-                var lastReportedPercent = -1
-
-                FileOutputStream(tmpFile).use { out ->
-                    conn.inputStream.use { input ->
-                        val buffer = ByteArray(8192)
-                        var read: Int
-                        while (input.read(buffer).also { read = it } != -1) {
-                            out.write(buffer, 0, read)
-                            downloaded += read
-                            if (total > 0) {
-                                val progress = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
-                                if (progress > lastReportedPercent) {
-                                    lastReportedPercent = progress
-                                    callback.onProgress(
-                                        DownloadState(progress, downloaded, total, DownloadState.Status.DOWNLOADING)
-                                    )
-                                }
-                            }
-                        }
+        val liveData = workManager.getWorkInfosForUniqueWorkLiveData(uniqueName)
+        lateinit var observer: Observer<List<WorkInfo>>
+        var delivered = false
+        observer = Observer { infos ->
+            val info = infos.lastOrNull() ?: return@Observer
+            val progress = info.progress.getInt(ModelDownloadWorker.KEY_PROGRESS, 0)
+            val downloaded = info.progress.getLong(ModelDownloadWorker.KEY_DOWNLOADED, 0L)
+            val total = info.progress.getLong(ModelDownloadWorker.KEY_TOTAL, -1L)
+            when (info.state) {
+                WorkInfo.State.SUCCEEDED -> {
+                    if (!delivered) {
+                        delivered = true
+                        callback.onProgress(DownloadState(100, target.length(), target.length(), DownloadState.Status.SUCCESS))
+                        callback.onComplete(target.takeIf { it.exists() && it.length() > 0L })
                     }
+                    liveData.removeObserver(observer)
                 }
-
-                if (tmpFile.renameTo(target)) {
-                    callback.onProgress(
-                        DownloadState(100, downloaded, total, DownloadState.Status.SUCCESS)
-                    )
-                    callback.onComplete(target)
-                    Log.i(tag, "Model downloaded to ${target.absolutePath}")
-                } else {
-                    tmpFile.delete()
-                    callback.onProgress(
-                        DownloadState(0, 0L, total, DownloadState.Status.FAILED)
-                    )
-                    callback.onComplete(null)
+                WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> {
+                    if (!delivered) {
+                        delivered = true
+                        callback.onProgress(DownloadState(progress, downloaded, total, DownloadState.Status.FAILED))
+                        callback.onComplete(null)
+                    }
+                    liveData.removeObserver(observer)
                 }
-            } catch (e: Exception) {
-                Log.e(tag, "Download failed: ${e.message}")
-                callback.onProgress(
-                    DownloadState(0, 0L, -1L, DownloadState.Status.FAILED)
+                WorkInfo.State.RUNNING -> callback.onProgress(
+                    DownloadState(progress, downloaded, total, DownloadState.Status.DOWNLOADING)
                 )
-                callback.onComplete(null)
+                WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> callback.onProgress(
+                    DownloadState(progress, downloaded, total, DownloadState.Status.PENDING)
+                )
             }
         }
-
-        activeJob = job
-        executor.execute(job)
-    }
-
-    fun cancel() {
-        activeJob?.interrupt()
-        activeJob = null
+        liveData.observeForever(observer)
     }
 }
