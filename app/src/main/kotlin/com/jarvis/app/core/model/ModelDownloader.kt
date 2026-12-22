@@ -79,7 +79,7 @@ class ModelDownloader(private val context: Context) {
                     return@Thread
                 }
 
-                val total = conn.contentLength.toLong()
+                val total = conn.contentLengthLong
                 val tmpFile = File(context.filesDir, "$fileName.tmp")
                 var downloaded = 0L
                 var lastReportedPercent = -1
