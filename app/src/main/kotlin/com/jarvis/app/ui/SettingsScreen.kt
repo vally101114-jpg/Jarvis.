@@ -52,6 +52,8 @@ fun SettingsScreen(
     // Agent config state.
     // Only local models are configured here; no paid API credentials are requested.
     var toolModels by remember { mutableStateOf(config.getToolModels()) }
+    var fishVoiceUrl by remember { mutableStateOf(config.fishAudioVoiceUrl) }
+    var fishLinkStatus by remember { mutableStateOf("Collez le lien public d’une voix Fish Audio.") }
 
     Scaffold(
         containerColor = darkBg,
@@ -100,6 +102,47 @@ fun SettingsScreen(
                 }
                 Text(
                     "Le téléchargement peut reprendre après une interruption.",
+                    color = Color(0xFF8B949E), fontSize = 12.sp
+                )
+            }
+
+            Divider(color = Color(0xFF30363D))
+
+            // --- Fish Audio voice reference (URL only; no API key requested) ---
+            SectionHeader("Voix de JARVIS", cyan)
+            Column(
+                Modifier.fillMaxWidth().background(panelBg).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Lien de voix Fish Audio", color = textWhite, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = fishVoiceUrl,
+                    onValueChange = { fishVoiceUrl = it },
+                    label = { Text("https://fish.audio/m/…", color = Color(0xFF8B949E)) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = textWhite, unfocusedTextColor = textWhite,
+                        focusedBorderColor = cyan, unfocusedBorderColor = Color(0xFF30363D),
+                        cursorColor = cyan
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        val valid = Regex("^https://fish\\.audio/m/[A-Za-z0-9_-]{16,}/?$").matches(fishVoiceUrl.trim())
+                        fishLinkStatus = if (valid) {
+                            config.fishAudioVoiceUrl = fishVoiceUrl.trim()
+                            "Lien reconnu et enregistré. La synthèse Fish Audio exige toutefois une authentification; sans clé, la voix locale reste active."
+                        } else {
+                            "Lien invalide. Utilisez une adresse https://fish.audio/m/ suivie de l’identifiant de la voix."
+                        }
+                    },
+                    enabled = fishVoiceUrl.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = cyan, contentColor = darkBg)
+                ) { Text("Vérifier et enregistrer le lien") }
+                Text(fishLinkStatus, color = Color(0xFF8B949E), fontSize = 12.sp)
+                Text(
+                    "Aucune clé ni aucun paiement ne sont demandés. Ce lien mémorise la voix choisie; Fish Audio ne peut produire l’audio que si son service autorise la synthèse avec authentification. JARVIS conserve sa voix Android locale en solution de secours.",
                     color = Color(0xFF8B949E), fontSize = 12.sp
                 )
             }
