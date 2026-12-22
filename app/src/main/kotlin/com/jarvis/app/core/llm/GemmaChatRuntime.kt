@@ -1,6 +1,7 @@
 package com.jarvis.app.core.llm
 
 import android.content.Context
+import android.app.ActivityManager
 import android.util.Log
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
@@ -63,6 +64,16 @@ class GemmaChatRuntime(
         engine?.let { return it }
         synchronized(lock) {
             engine?.let { return it }
+            val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val memoryInfo = ActivityManager.MemoryInfo()
+            activityManager.getMemoryInfo(memoryInfo)
+            val minimumAvailableBytes = 3L * 1024L * 1024L * 1024L
+            check(memoryInfo.availMem >= minimumAvailableBytes) {
+                "Not enough available memory to safely start Gemma (${memoryInfo.availMem / (1024L * 1024L)} MB available; 3072 MB recommended)"
+            }
+            check(java.io.File(modelPath).isFile && java.io.File(modelPath).length() > 100L * 1024L * 1024L) {
+                "Gemma model file is missing or incomplete"
+            }
             Log.i(TAG, "Initializing Gemma LiteRT-LM engine")
             val created = Engine(
                 EngineConfig(
