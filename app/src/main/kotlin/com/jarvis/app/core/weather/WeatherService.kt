@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -26,7 +27,9 @@ object WeatherService {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
             != PackageManager.PERMISSION_GRANTED) return null
 
-        val location = obtainApproximateLocation(context) ?: return null
+        // Some Android location providers never invoke their callback; never leave the UI
+        // spinning forever while waiting for a position.
+        val location = withTimeoutOrNull(10_000L) { obtainApproximateLocation(context) } ?: return null
         return withContext(Dispatchers.IO) {
             var connection: HttpURLConnection? = null
             try {
