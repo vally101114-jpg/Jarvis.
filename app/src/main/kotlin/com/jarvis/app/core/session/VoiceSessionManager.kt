@@ -3,7 +3,7 @@ package com.jarvis.app.core.session
 import android.content.Context
 import android.util.Log
 import com.jarvis.app.core.audio.LocalAudioFeedback
-import com.jarvis.app.core.audio.LocalTtsEngine
+import com.jarvis.app.core.audio.SpeechOutput
 import com.jarvis.app.core.contracts.ActionEvent
 import com.jarvis.app.core.contracts.PerceptionEvent
 import com.jarvis.app.core.router.DeterministicRouter
@@ -40,7 +40,7 @@ interface VoiceSessionListener {
 class VoiceSessionManager(
     private val context: Context,
     private val audioFeedback: LocalAudioFeedback,
-    private val ttsEngine: LocalTtsEngine,
+    private val ttsEngine: SpeechOutput,
     private val phoneToolExecutor: PhoneToolExecutor,
     private val llmBackend: LLMBackend? = null,
     private val agentBackend: AgentBackend? = null,
