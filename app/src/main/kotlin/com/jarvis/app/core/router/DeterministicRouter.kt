@@ -161,7 +161,9 @@ object DeterministicRouter {
             return RoutingResult.ServerHandoff
         }
 
-        // Fallback for unrecognized phrases
-        return RoutingResult.Ambiguous
+        // All ordinary conversation and unrecognized requests go to the chat brain.
+        // FunctionGemma is reserved for explicit, deterministic phone actions so it cannot
+        // delay or block normal questions before Gemma Chat gets a chance to answer.
+        return RoutingResult.ServerHandoff
     }
 }
