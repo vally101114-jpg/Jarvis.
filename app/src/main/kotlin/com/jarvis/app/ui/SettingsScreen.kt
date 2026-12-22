@@ -129,17 +129,18 @@ fun SettingsScreen(
                 )
                 Button(
                     onClick = {
-                        val valid = Regex("^https://fish\\.audio/m/[A-Za-z0-9_-]{16,}/?$").matches(fishVoiceUrl.trim())
-                        fishLinkStatus = if (valid) {
+                        val voiceId = Regex("^https://fish\\.audio/m/([A-Za-z0-9_-]{16,})/?$")
+                            .matchEntire(fishVoiceUrl.trim())?.groupValues?.get(1)
+                        fishLinkStatus = if (voiceId != null) {
                             config.fishAudioVoiceUrl = fishVoiceUrl.trim()
-                            "Lien reconnu et enregistré. La synthèse Fish Audio exige toutefois une authentification; sans clé, la voix locale reste active."
+                            "Lien reconnu et enregistré (identifiant : $voiceId). Fish Audio exige une authentification pour générer l’audio; sans clé, la voix locale reste active."
                         } else {
                             "Lien invalide. Utilisez une adresse https://fish.audio/m/ suivie de l’identifiant de la voix."
                         }
                     },
                     enabled = fishVoiceUrl.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = cyan, contentColor = darkBg)
-                ) { Text("Vérifier et enregistrer le lien") }
+                ) { Text("Enregistrer et vérifier le lien") }
                 Text(fishLinkStatus, color = Color(0xFF8B949E), fontSize = 12.sp)
                 Text(
                     "Aucune clé ni aucun paiement ne sont demandés. Ce lien mémorise la voix choisie; Fish Audio ne peut produire l’audio que si son service autorise la synthèse avec authentification. JARVIS conserve sa voix Android locale en solution de secours.",
