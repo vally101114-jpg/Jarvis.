@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
         agentConfig = AgentConfigRepository(this)
 
         val modelDownloader = ModelDownloader(this)
-        val modelPath = if (modelDownloader.isDownloaded) modelDownloader.modelFile.absolutePath else null
+        val modelPath = modelDownloader.modelFile.absolutePath
 
         // On-device tool model (B): prefer an active configured model, else the bundled default.
         val activeModel = agentConfig.activeToolModel()
