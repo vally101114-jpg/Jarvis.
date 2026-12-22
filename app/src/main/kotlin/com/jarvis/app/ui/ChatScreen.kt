@@ -22,6 +22,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import kotlinx.coroutines.delay
 import kotlin.math.*
 import java.text.SimpleDateFormat
@@ -59,6 +66,26 @@ fun ChatScreen(
     val background = Color(0xFF050B13)
     val cyan = Color(0xFF35DFFF)
     val latestReply = messages.lastOrNull { it.sender == MessageSender.JARVIS }?.text
+    val context = LocalContext.current
+    var battery by remember { mutableIntStateOf(0) }
+    var network by remember { mutableStateOf("—") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+            battery = if (level >= 0 && scale > 0) (level * 100) / scale else 0
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val active = cm.activeNetwork
+            val caps = active?.let { cm.getNetworkCapabilities(it) }
+            network = when {
+                caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "WI-FI"
+                caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "MOBILE"
+                else -> "OFFLINE"
+            }
+            delay(15000)
+        }
+    }
 
     Surface(color = background, modifier = Modifier.fillMaxSize()) {
         Column(
@@ -78,6 +105,15 @@ fun ChatScreen(
                         Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = cyan)
                     }
                 }
+            }
+
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SystemInfoPanel("BATTERIE", if (battery > 0) "$battery%" else "—", Modifier.weight(1f))
+                SystemInfoPanel("RÉSEAU", network, Modifier.weight(1f))
+                SystemInfoPanel("DATE", SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date()).uppercase(), Modifier.weight(1f))
             }
 
             Spacer(Modifier.weight(1f))
@@ -120,7 +156,7 @@ fun ChatScreen(
 private data class Particle(val x: Float, val y: Float, val z: Float)
 
 private val sphereParticles: List<Particle> = run {
-    val count = 360
+    val count = 180
     val goldenAngle = PI * (3.0 - sqrt(5.0))
     List(count) { i ->
         val y = 1.0 - (i.toDouble() / (count - 1)) * 2.0
@@ -154,7 +190,7 @@ fun GlowingOrb(state: VoiceOrbState, onMicClicked: () -> Unit) {
     }
 
     Box(
-        Modifier.size(300.dp).scale(if (state == VoiceOrbState.IDLE) 1f else pulse).clickable(onClick = onMicClicked),
+        Modifier.size(260.dp).scale(if (state == VoiceOrbState.IDLE) 1f else pulse).clickable(onClick = onMicClicked),
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -212,5 +248,21 @@ fun GlowingOrb(state: VoiceOrbState, onMicClicked: () -> Unit) {
                 letterSpacing = 3.sp
             )
         }
+    }
+}
+
+
+@Composable
+private fun SystemInfoPanel(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(Color(0xFF0B1B29), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+            .border(1.dp, Color(0xFF1C5268), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(label, color = Color(0xFF5C91A7), fontSize = 8.sp, letterSpacing = 1.2.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(value, color = Color(0xFFBDEFFF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
