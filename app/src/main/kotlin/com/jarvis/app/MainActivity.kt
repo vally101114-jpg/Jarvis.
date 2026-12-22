@@ -15,6 +15,8 @@ import androidx.core.content.ContextCompat
 import com.jarvis.app.BuildConfig
 import com.jarvis.app.core.audio.LocalAudioFeedback
 import com.jarvis.app.core.audio.LocalTtsEngine
+import com.jarvis.app.core.audio.FishAudioTtsEngine
+import com.jarvis.app.core.audio.SpeechOutput
 import com.jarvis.app.core.config.AgentConfigRepository
 import com.jarvis.app.core.llm.AgentBackend
 import com.jarvis.app.core.llm.LLMProviderManager
@@ -42,7 +44,7 @@ import java.util.*
 class MainActivity : ComponentActivity() {
 
     private lateinit var audioFeedback: LocalAudioFeedback
-    private lateinit var ttsEngine: LocalTtsEngine
+    private lateinit var ttsEngine: SpeechOutput
     private lateinit var phoneToolExecutor: InMemoryPhoneToolExecutor
     private lateinit var llmBackend: LocalBackend
     private lateinit var voiceSession: VoiceSessionManager
@@ -96,7 +98,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         audioFeedback = LocalAudioFeedback()
-        ttsEngine = LocalTtsEngine(this)
+        ttsEngine = FishAudioTtsEngine(this, { agentConfig.fishAudioApiKey }, LocalTtsEngine(this))
         phoneToolExecutor = InMemoryPhoneToolExecutor(this, InstalledAppLauncher(this))
         speechToText = AndroidSpeechToText(this)
         agentConfig = AgentConfigRepository(this)
