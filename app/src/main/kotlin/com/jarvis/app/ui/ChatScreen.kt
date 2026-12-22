@@ -1,13 +1,13 @@
 package com.jarvis.app.ui
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlin.math.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -61,34 +62,15 @@ fun ChatScreen(
 
     Surface(color = background, modifier = Modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF071522), background, Color(0xFF02060B))
-                    )
-                )
-                .padding(horizontal = 24.dp, vertical = 18.dp),
+            modifier = Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0xFF071522), background, Color(0xFF02060B)))
+            ).padding(horizontal = 24.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "J.A.R.V.I.S.",
-                        color = cyan,
-                        fontSize = 23.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 3.sp
-                    )
-                    Text(
-                        connectionStatus.replace("● ", ""),
-                        color = Color(0xFF7895A8),
-                        fontSize = 11.sp,
-                        letterSpacing = 1.sp
-                    )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("J.A.R.V.I.S.", color = cyan, fontSize = 23.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                    Text(connectionStatus.replace("● ", ""), color = Color(0xFF7895A8), fontSize = 11.sp, letterSpacing = 1.sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(clock, color = Color(0xFFD8F7FF), fontSize = 20.sp, fontWeight = FontWeight.Light)
@@ -98,8 +80,7 @@ fun ChatScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
-
+            Spacer(Modifier.weight(1f))
             Text(
                 when (orbState) {
                     VoiceOrbState.IDLE -> "SYSTEM STANDBY"
@@ -107,76 +88,64 @@ fun ChatScreen(
                     VoiceOrbState.THINKING -> "PROCESSING"
                     VoiceOrbState.SPEAKING -> "RESPONDING"
                 },
-                color = cyan.copy(alpha = 0.8f),
-                fontSize = 11.sp,
-                letterSpacing = 4.sp,
-                fontWeight = FontWeight.Medium
+                color = Color(0xFF35DFFF).copy(alpha = 0.85f),
+                fontSize = 11.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Medium
             )
-
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(Modifier.height(20.dp))
             GlowingOrb(state = orbState, onMicClicked = onMicClicked)
-            Spacer(modifier = Modifier.height(26.dp))
-
+            Spacer(Modifier.height(24.dp))
             Text(
                 when (orbState) {
-                    VoiceOrbState.IDLE -> "Touchez le réacteur pour parler"
+                    VoiceOrbState.IDLE -> "Touchez la sphère pour parler"
                     VoiceOrbState.LISTENING -> "Je vous écoute…"
                     VoiceOrbState.THINKING -> "Je réfléchis…"
                     VoiceOrbState.SPEAKING -> "Je vous réponds…"
                 },
-                color = Color(0xFF9AB8C8),
-                fontSize = 14.sp,
-                letterSpacing = 0.5.sp
+                color = Color(0xFF9AB8C8), fontSize = 14.sp, letterSpacing = 0.5.sp
             )
-
-            Spacer(modifier = Modifier.weight(1f))
-
+            Spacer(Modifier.weight(1f))
             if (!latestReply.isNullOrBlank()) {
                 Text(
-                    latestReply,
-                    color = Color(0xFFB9D4E0),
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
+                    latestReply, color = Color(0xFFB9D4E0), fontSize = 13.sp,
+                    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(18.dp))
-            Text(
-                "VOICE INTERFACE  •  JARVIS",
-                color = Color(0xFF466273),
-                fontSize = 9.sp,
-                letterSpacing = 2.sp
-            )
+            Spacer(Modifier.height(18.dp))
+            Text("VOICE INTERFACE  •  JARVIS", color = Color(0xFF466273), fontSize = 9.sp, letterSpacing = 2.sp)
         }
+    }
+}
+
+private data class Particle(val x: Float, val y: Float, val z: Float)
+
+private val sphereParticles: List<Particle> = run {
+    val count = 360
+    val goldenAngle = PI * (3.0 - sqrt(5.0))
+    List(count) { i ->
+        val y = 1.0 - (i.toDouble() / (count - 1)) * 2.0
+        val radius = sqrt(1.0 - y * y)
+        val theta = goldenAngle * i
+        Particle((cos(theta) * radius).toFloat(), y.toFloat(), (sin(theta) * radius).toFloat())
     }
 }
 
 @Composable
 fun GlowingOrb(state: VoiceOrbState, onMicClicked: () -> Unit) {
-    val infinite = rememberInfiniteTransition(label = "reactor")
+    val infinite = rememberInfiniteTransition(label = "particle-sphere")
+    val rotation by infinite.animateFloat(
+        initialValue = 0f, targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(18000, easing = LinearEasing)),
+        label = "sphere-rotation"
+    )
     val pulse by infinite.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.06f,
+        initialValue = 0.97f, targetValue = 1.035f,
         animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = if (state == VoiceOrbState.LISTENING) 650 else 1800,
-                easing = FastOutSlowInEasing
-            ),
+            tween(if (state == VoiceOrbState.LISTENING) 550 else 1800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "pulse"
+        label = "sphere-pulse"
     )
-    val rotation by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing)),
-        label = "rotation"
-    )
-
     val accent = when (state) {
         VoiceOrbState.IDLE -> Color(0xFF28DFFF)
         VoiceOrbState.LISTENING -> Color(0xFF50F5C2)
@@ -185,56 +154,63 @@ fun GlowingOrb(state: VoiceOrbState, onMicClicked: () -> Unit) {
     }
 
     Box(
-        modifier = Modifier
-            .size(250.dp)
-            .scale(if (state == VoiceOrbState.IDLE) 1f else pulse)
-            .clickable(onClick = onMicClicked),
+        Modifier.size(300.dp).scale(if (state == VoiceOrbState.IDLE) 1f else pulse).clickable(onClick = onMicClicked),
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(244.dp)
-                .border(1.dp, accent.copy(alpha = 0.22f), CircleShape)
-        )
-        Box(
-            modifier = Modifier
-                .size(214.dp)
-                .border(2.dp, accent.copy(alpha = 0.38f), CircleShape)
-        )
-        Box(
-            modifier = Modifier
-                .size(184.dp)
-                .border(1.dp, accent.copy(alpha = 0.7f), CircleShape)
-                .padding(10.dp)
-                .border(1.dp, accent.copy(alpha = 0.28f), CircleShape)
-        )
-        Box(
-            modifier = Modifier
-                .size(142.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            accent.copy(alpha = 0.42f),
-                            Color(0xFF0A2638).copy(alpha = 0.96f),
-                            Color(0xFF06111D)
-                        )
-                    )
-                )
-                .border(2.dp, accent, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Mic,
-                contentDescription = "Talk to JARVIS",
-                tint = Color.White,
-                modifier = Modifier.size(48.dp)
+        Canvas(Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val radius = size.minDimension * 0.43f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(accent.copy(alpha = 0.16f), accent.copy(alpha = 0.045f), Color.Transparent),
+                    center = androidx.compose.ui.geometry.Offset(cx, cy),
+                    radius = radius * 1.35f
+                ),
+                radius = radius * 1.35f,
+                center = androidx.compose.ui.geometry.Offset(cx, cy)
+            )
+            drawCircle(accent.copy(alpha = 0.22f), radius * 1.10f, androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            drawCircle(accent.copy(alpha = 0.34f), radius * 0.98f, androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(0.7.dp.toPx()))
+
+            val cosR = cos(rotation)
+            val sinR = sin(rotation)
+            sphereParticles.forEachIndexed { index, p ->
+                val x = p.x * cosR - p.z * sinR
+                val z = p.x * sinR + p.z * cosR
+                val tilt = 0.20f
+                val y = p.y * cos(tilt) - z * sin(tilt)
+                val depth = p.y * sin(tilt) + z * cos(tilt)
+                val perspective = 1f / (1.22f - depth * 0.25f)
+                val px = cx + x * radius * perspective
+                val py = cy + y * radius * perspective
+                val front = ((depth + 1f) / 2f).coerceIn(0f, 1f)
+                val twinkle = 0.72f + 0.28f * sin(rotation * 2f + index * 0.37f)
+                val alpha = (0.18f + front * 0.82f) * twinkle
+                val dotRadius = (0.65f + front * 1.45f) * density
+                drawCircle(accent.copy(alpha = alpha.coerceIn(0.08f, 1f)), dotRadius, androidx.compose.ui.geometry.Offset(px, py))
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                "JARVIS",
+                color = Color.White,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Light,
+                letterSpacing = 7.sp
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                when (state) {
+                    VoiceOrbState.IDLE -> "ONLINE"
+                    VoiceOrbState.LISTENING -> "LISTENING"
+                    VoiceOrbState.THINKING -> "THINKING"
+                    VoiceOrbState.SPEAKING -> "SPEAKING"
+                },
+                color = accent.copy(alpha = 0.9f),
+                fontSize = 8.sp,
+                letterSpacing = 3.sp
             )
         }
-        Box(
-            modifier = Modifier
-                .size(250.dp)
-                .border(1.dp, accent.copy(alpha = 0.10f), CircleShape)
-        )
     }
 }
