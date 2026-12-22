@@ -65,6 +65,17 @@ class AgentToolTest {
         assertTrue(a.confirmationRequired)
     }
 
+    @Test fun routesOrdinaryConversationDirectlyToChatBrain() {
+        val r = DeterministicRouter.route("Explique-moi pourquoi le ciel est bleu")
+        assertTrue(r is RoutingResult.ServerHandoff)
+    }
+
+    @Test fun knownPhoneActionsStillUseTheLocalRouter() {
+        val r = DeterministicRouter.route("turn on flashlight")
+        assertTrue(r is RoutingResult.LocalTool)
+        assertEquals("toggle_flashlight", (r as RoutingResult.LocalTool).action.tool)
+    }
+
     @Test fun wrapsMcpSchemaAsFunction() {
         val schema = JSONObject("""{"type":"object","properties":{"query":{"type":"string"}}}""")
         val tool = ToolCatalog.toOpenAiTool("mcp__mem__search_notes", "Search notes", schema)
