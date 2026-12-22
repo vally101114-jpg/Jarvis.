@@ -141,7 +141,7 @@ dependencies {
     implementation("androidx.security:security-crypto:1.0.0")
     // Updated to latest version which supports .litertlm format used by Gemma 3/4
     implementation("com.google.mediapipe:tasks-genai:0.10.33")
-    implementation("com.google.ai.edge.litertlm:litertlm-android:latest.release")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
 
     testImplementation(kotlin("test"))
     testImplementation("org.json:json:20240303") // real org.json for JVM tests (Android's is a stub)
