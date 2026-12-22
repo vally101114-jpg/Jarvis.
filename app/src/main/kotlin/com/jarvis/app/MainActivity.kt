@@ -15,7 +15,6 @@ import androidx.core.content.ContextCompat
 import com.jarvis.app.BuildConfig
 import com.jarvis.app.core.audio.LocalAudioFeedback
 import com.jarvis.app.core.audio.LocalTtsEngine
-import com.jarvis.app.core.audio.FishAudioTtsEngine
 import com.jarvis.app.core.audio.SpeechOutput
 import com.jarvis.app.core.config.AgentConfigRepository
 import com.jarvis.app.core.llm.AgentBackend
@@ -101,7 +100,7 @@ class MainActivity : ComponentActivity() {
         // Initialize configuration before components that read it.
         agentConfig = AgentConfigRepository(this)
         audioFeedback = LocalAudioFeedback()
-        ttsEngine = FishAudioTtsEngine(this, { agentConfig.fishAudioApiKey }, LocalTtsEngine(this))
+        ttsEngine = LocalTtsEngine(this)
         phoneToolExecutor = InMemoryPhoneToolExecutor(this, InstalledAppLauncher(this))
         speechToText = AndroidSpeechToText(this)
 
