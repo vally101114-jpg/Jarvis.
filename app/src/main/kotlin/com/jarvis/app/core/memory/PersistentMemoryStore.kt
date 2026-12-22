@@ -59,7 +59,7 @@ class PersistentMemoryStore(context: Context) {
                         val item = JSONObject(line)
                         val content = item.optString("content")
                         val role = item.optString("role")
-                        if (role != "user" || content.isBlank()) return@runCatching null
+                        if (role != "user" || content.isBlank() || content.equals(query, ignoreCase = true)) return@runCatching null
                         val overlap = tokens(content).intersect(terms).size
                         if (overlap == 0) null else overlap to content
                     }.getOrNull()
