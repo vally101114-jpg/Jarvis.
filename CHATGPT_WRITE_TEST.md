@@ -1,1 +1,0 @@
-Test temporaire de l'accès en écriture de ChatGPT. Ce fichier sera supprimé après vérification.
