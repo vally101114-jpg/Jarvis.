@@ -68,8 +68,8 @@ class FishAudioTtsEngine(
                     this@FishAudioTtsEngine.onDone = null
                     true
                 }
-                media.prepareAsync()
                 media.setOnPreparedListener { it.start() }
+                media.prepareAsync()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
