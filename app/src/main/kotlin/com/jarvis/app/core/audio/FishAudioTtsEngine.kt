@@ -93,7 +93,7 @@ class FishAudioTtsEngine(
             doOutput = true
             setRequestProperty("Authorization", "Bearer $key")
             setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("model", "s3-pro-free")
+            setRequestProperty("model", "s2.1-pro-free")
         }
         val body = JSONObject()
             .put("text", text)
