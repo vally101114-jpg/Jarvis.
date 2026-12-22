@@ -98,11 +98,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Initialize configuration before components that read it.
+        agentConfig = AgentConfigRepository(this)
         audioFeedback = LocalAudioFeedback()
         ttsEngine = FishAudioTtsEngine(this, { agentConfig.fishAudioApiKey }, LocalTtsEngine(this))
         phoneToolExecutor = InMemoryPhoneToolExecutor(this, InstalledAppLauncher(this))
         speechToText = AndroidSpeechToText(this)
-        agentConfig = AgentConfigRepository(this)
 
         val modelDownloader = ModelDownloader(this)
         val modelPath = modelDownloader.modelFile.absolutePath
@@ -316,11 +317,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // A startup failure can leave some lateinit properties uninitialized.
+        // Cleanup each component independently so one failure cannot crash teardown.
+        if (::speechToText.isInitialized) runCatching { speechToText.destroy() }
+        if (::voiceSession.isInitialized) runCatching { voiceSession.stopSession() }
+        if (::llmBackend.isInitialized) runCatching { llmBackend.close() }
+        if (::audioFeedback.isInitialized) runCatching { audioFeedback.release() }
+        if (::ttsEngine.isInitialized) runCatching { ttsEngine.shutdown() }
         super.onDestroy()
-        speechToText.destroy()
-        llmBackend.close()
-        audioFeedback.release()
-        ttsEngine.shutdown()
-        voiceSession.stopSession()
     }
 }
