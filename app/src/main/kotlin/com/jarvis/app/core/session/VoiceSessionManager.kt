@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -88,6 +89,7 @@ class VoiceSessionManager(
      * Processes captured transcript from local STT engine.
      */
     fun processTranscript(transcript: String) {
+        if (transcript.isBlank()) return
         val sessionId = activeSessionId ?: return
         sessionListener?.onTranscriptReceived(sessionId, transcript)
 
@@ -199,7 +201,18 @@ class VoiceSessionManager(
             }
             return
         }
-        val result = backend.complete(transcript, memory.window().dropLast(1), memory.relevantMemories(transcript))
+        val result = try {
+            backend.complete(transcript, memory.window().dropLast(1), memory.relevantMemories(transcript))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.e(TAG, "Local chat brain failed for session $sessionId", error)
+            withContext(Dispatchers.Main) {
+                say("Le cerveau local a rencontré une erreur. Vérifiez que le modèle est entièrement téléchargé et compatible avec cet appareil.")
+                sessionListener?.onError(sessionId, error.localizedMessage ?: "Local model error")
+            }
+            return
+        }
         withContext(Dispatchers.Main) {
             when (result) {
                 is LLMResult.Text -> {
