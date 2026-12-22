@@ -35,6 +35,8 @@ class AgentConfigRepository(context: Context) {
         private const val KEY_BASE_URL = "agentBaseUrl"
         private const val KEY_API_KEY = "agentApiKey"
         private const val KEY_FISH_AUDIO_API_KEY = "fishAudioApiKey"
+        private const val KEY_FISH_AUDIO_VOICE_URL = "fishAudioVoiceUrl"
+        const val DEFAULT_FISH_AUDIO_VOICE_URL = "https://fish.audio/m/c700b259c8554960b218a7cb275ee565"
         private const val KEY_MODEL = "agentModel"
         private const val KEY_MCP_SERVERS = "mcpServers"
         private const val KEY_TOOL_MODELS = "toolModels"
@@ -70,7 +72,12 @@ class AgentConfigRepository(context: Context) {
 
     val hasAgent: Boolean get() = !apiKey.isNullOrBlank()
 
-    /** Fish Audio key is encrypted with the same app-private preferences. */
+    /** Public Fish Audio voice reference URL; this stores no API key and does not enable cloud synthesis. */
+    var fishAudioVoiceUrl: String
+        get() = prefs.getString(KEY_FISH_AUDIO_VOICE_URL, DEFAULT_FISH_AUDIO_VOICE_URL) ?: DEFAULT_FISH_AUDIO_VOICE_URL
+        set(v) = prefs.edit().putString(KEY_FISH_AUDIO_VOICE_URL, v.trim()).apply()
+
+    /** Legacy Fish Audio key storage retained for backwards compatibility; no key is requested in the UI. */
     var fishAudioApiKey: String?
         get() = prefs.getString(KEY_FISH_AUDIO_API_KEY, null)?.takeUnless { it.isBlank() }
         set(v) = prefs.edit().putString(KEY_FISH_AUDIO_API_KEY, v?.trim().orEmpty()).apply()
