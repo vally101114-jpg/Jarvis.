@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
 
         _messages.add(ChatMessage(
             sender = MessageSender.JARVIS,
-            text = "JARVIS online. Tap the mic to talk. Works offline for phone tools."
+            text = "JARVIS est en ligne. Touchez la sphère pour me parler."
         ))
 
         setContent {
@@ -268,8 +268,9 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        // Feed typed text through the same voice pipeline
+        // Give typed requests a session ID before entering the shared pipeline.
         _orbState = VoiceOrbState.THINKING
+        voiceSession.startSession(DevTrigger())
         voiceSession.processTranscript(text)
     }
 
