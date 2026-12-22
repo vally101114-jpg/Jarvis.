@@ -2,7 +2,7 @@ name: Import and build Jarvis
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/pixel-startup-guard]
     paths:
       - "app/**"
       - "build.gradle.kts"
