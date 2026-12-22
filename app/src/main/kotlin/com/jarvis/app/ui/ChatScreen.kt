@@ -93,8 +93,11 @@ fun ChatScreen(
         if (granted) refreshWeather() else weatherMessage = "REFUSÉ"
     }
     LaunchedEffect(Unit) {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            refreshWeather()
+        while (true) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                refreshWeather()
+            }
+            delay(30 * 60 * 1000L)
         }
     }
     LaunchedEffect(Unit) {
