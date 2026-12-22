@@ -59,7 +59,7 @@ class AgentBackend(
      * @return spoken text for TTS, plus phone actions executed (for the session listener).
      */
     suspend fun run(window: List<ChatTurn>): AgentResult {
-        val key = config.apiKey ?: return AgentResult("No agent API key configured. Add one in Settings.", emptyList())
+        val key = config.apiKey ?: return AgentResult("No agent API key configured. Add one in Settings.", emptyList(), success = false)
 
         // Gather MCP tools once per turn (namespaced), plus phone tools.
         val mcpTools: List<McpTool> = mcpClients.flatMap { runCatching { it.listTools() }.getOrDefault(emptyList()) }
@@ -71,14 +71,16 @@ class AgentBackend(
         val executed = mutableListOf<ActionEvent.PhoneToolAction>()
 
         repeat(MAX_TOOL_ROUNDS) {
-            val response = chatCompletion(key, messages, tools) ?: return AgentResult("I couldn't reach the agent.", executed)
+            val response = chatCompletion(key, messages, tools) ?: return AgentResult("I couldn't reach the agent.", executed, success = false)
             val choice = response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
-                ?: return AgentResult("The agent returned no message.", executed)
+                ?: return AgentResult("The agent returned no message.", executed, success = false)
 
             val toolCalls = choice.optJSONArray("tool_calls")
             if (toolCalls == null || toolCalls.length() == 0) {
                 // Final answer.
-                return AgentResult(choice.optString("content").ifBlank { "Done." }, executed)
+                val answer = choice.optString("content").trim()
+                return if (answer.isNotEmpty()) AgentResult(answer, executed)
+                else AgentResult("The agent returned an empty answer.", executed, success = false)
             }
 
             // Echo the assistant tool-call message back, then append each tool result.
@@ -92,7 +94,7 @@ class AgentBackend(
                 messages.put(toolResult(call.optString("id"), name, result))
             }
         }
-        return AgentResult("I got stuck running tools for that. Try rephrasing.", executed)
+        return AgentResult("I got stuck running tools for that. Try rephrasing.", executed, success = false)
     }
 
     private fun buildToolsArray(mcpTools: List<McpTool>): JSONArray {
@@ -176,7 +178,7 @@ class AgentBackend(
         runCatching { JSONObject(raw.ifBlank { "{}" }) }.getOrElse { JSONObject() }
 }
 
-data class AgentResult(val text: String, val actions: List<ActionEvent.PhoneToolAction>)
+data class AgentResult(val text: String, val actions: List<ActionEvent.PhoneToolAction>, val success: Boolean = true)
 
 /** Converts a flat JSONObject of arguments into the Map<String, Any> the executor expects. */
 private fun JSONObject.toArgMap(): Map<String, Any> {
