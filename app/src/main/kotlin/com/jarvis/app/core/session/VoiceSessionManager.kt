@@ -145,7 +145,15 @@ class VoiceSessionManager(
             attemptLocalLLM(sessionId, transcript)
             return
         }
-        val result = agent.run(contextWithMemories(transcript))
+        val result = try {
+            agent.run(contextWithMemories(transcript))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.e(TAG, "Agent request failed; falling back to local chat", error)
+            attemptLocalLLM(sessionId, transcript)
+            return
+        }
         if (!result.success) {
             Log.w(TAG, "Cloud agent failed; falling back to the on-device chat model.")
             attemptLocalLLM(sessionId, transcript)
