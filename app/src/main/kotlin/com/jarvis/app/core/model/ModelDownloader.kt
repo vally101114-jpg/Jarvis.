@@ -40,7 +40,7 @@ class ModelDownloader(private val context: Context) {
         get() = File(context.filesDir, MODEL_FILENAME)
 
     val isDownloaded: Boolean
-        get() = modelFile.exists() && modelFile.length() > 0
+        get() = modelFile.isFile && modelFile.length() >= 1L * 1024L * 1024L
 
     fun getModelPath(): String? = if (isDownloaded) modelFile.absolutePath else null
 
