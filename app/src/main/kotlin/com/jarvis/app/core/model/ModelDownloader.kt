@@ -31,6 +31,8 @@ class ModelDownloader(private val context: Context) {
     companion object {
         const val MODEL_FILENAME = "mobile-actions_q8_ekv1024.litertlm"
         const val DEFAULT_URL = "https://huggingface.co/JackJ1/functiongemma-270m-it-mobile-actions-litertlm/resolve/main/mobile-actions_q8_ekv1024.litertlm?download=true"
+        const val CHAT_MODEL_FILENAME = "gemma-4-E2B-it-gpu.litertlm"
+        const val CHAT_MODEL_URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-gpu.litertlm?download=true"
     }
 
     val modelFile: File
