@@ -104,11 +104,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-        freeCompilerArgs += "-Xskip-metadata-version-check"
-    }
-
     lint {
         lintConfig = file("lint.xml")
         disable += setOf("GradleDependency", "OldTargetApi")
@@ -118,6 +113,13 @@ android {
         jniLibs {
             keepDebugSymbols += "**/libllm_inference_engine_jni.so"
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget("17"))
+        freeCompilerArgs.add("-Xskip-metadata-version-check")
     }
 }
 
