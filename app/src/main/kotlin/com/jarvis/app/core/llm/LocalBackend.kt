@@ -40,7 +40,7 @@ class LocalBackend(
     ): LLMResult {
         // Prefer the full conversational Gemma model on-device.
         val localPath = chatModelPath
-        if (!localPath.isNullOrBlank()) {
+        if (!localPath.isNullOrBlank() && java.io.File(localPath).exists()) {
             val localAnswer = tryGemmaChat(localPath, prompt, context, memories)
             if (!localAnswer.isNullOrBlank()) return LLMResult.Text(localAnswer)
         }
