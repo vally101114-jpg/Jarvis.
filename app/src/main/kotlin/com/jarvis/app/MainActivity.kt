@@ -6,6 +6,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -40,7 +42,6 @@ import com.jarvis.app.ui.VoiceOrbState
 import java.text.SimpleDateFormat
 import java.util.*
 
-import androidx.compose.ui.unit.dp
 class MainActivity : ComponentActivity() {
 
     private lateinit var audioFeedback: LocalAudioFeedback
