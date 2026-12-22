@@ -67,7 +67,7 @@ class GemmaChatRuntime(
             val created = Engine(
                 EngineConfig(
                     modelPath = modelPath,
-                    backend = Backend.GPU(),
+                    backend = Backend.CPU(),
                     cacheDir = appContext.cacheDir.absolutePath
                 )
             )
