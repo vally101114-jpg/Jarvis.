@@ -73,13 +73,16 @@ class ModelDownloader(private val context: Context) {
                 }
 
                 if (conn.responseCode != 200) {
+                    callback.onProgress(DownloadState(0, 0L, -1L, DownloadState.Status.FAILED))
                     callback.onComplete(null)
+                    conn.disconnect()
                     return@Thread
                 }
 
                 val total = conn.contentLength.toLong()
                 val tmpFile = File(context.filesDir, "$fileName.tmp")
                 var downloaded = 0L
+                var lastReportedPercent = -1
 
                 FileOutputStream(tmpFile).use { out ->
                     conn.inputStream.use { input ->
@@ -88,11 +91,14 @@ class ModelDownloader(private val context: Context) {
                         while (input.read(buffer).also { read = it } != -1) {
                             out.write(buffer, 0, read)
                             downloaded += read
-                            if (total > 0 && downloaded % (total / 20.coerceAtLeast(1)) == 0L) {
+                            if (total > 0) {
                                 val progress = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
-                                callback.onProgress(
-                                    DownloadState(progress, downloaded, total, DownloadState.Status.DOWNLOADING)
-                                )
+                                if (progress > lastReportedPercent) {
+                                    lastReportedPercent = progress
+                                    callback.onProgress(
+                                        DownloadState(progress, downloaded, total, DownloadState.Status.DOWNLOADING)
+                                    )
+                                }
                             }
                         }
                     }
