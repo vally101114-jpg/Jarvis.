@@ -21,10 +21,20 @@ class LocalTtsEngine(private val context: Context) : TextToSpeech.OnInitListener
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            val result = tts?.setLanguage(Locale.getDefault())
+            val preferredLocale = if (Locale.getDefault().language == "fr") Locale.CANADA_FRENCH else Locale.getDefault()
+            val result = tts?.setLanguage(preferredLocale)
             if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                Log.w(TAG, "Device language is not supported by system TTS")
+                Log.w(TAG, "Preferred language is not supported by system TTS")
                 tts?.setLanguage(Locale.US)
+            }
+            val maleVoice = tts?.voices
+                ?.filter { it.locale.language == preferredLocale.language }
+                ?.firstOrNull { it.name.contains("male", ignoreCase = true) || it.name.contains("mascul", ignoreCase = true) }
+            if (maleVoice != null) {
+                tts?.voice = maleVoice
+                Log.i(TAG, "Selected male fallback voice: ${maleVoice.name}")
+            } else {
+                Log.w(TAG, "No explicitly labelled male system voice found; Fish Audio is required for the configured JARVIS voice")
             }
             isInitialized = true
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
