@@ -10,8 +10,10 @@ sealed interface LLMResult {
 }
 
 interface LLMBackend {
-    /** @param context recent conversation turns (oldest→newest), for follow-up continuity. */
-    suspend fun complete(prompt: String, context: List<ChatTurn>): LLMResult
+    /** Conversational response from the chat model or configured cloud provider. */
+    suspend fun complete(prompt: String, context: List<ChatTurn>, memories: List<String> = emptyList()): LLMResult
+    /** Structured tool-call response from the small FunctionGemma model. */
+    suspend fun completeTool(prompt: String, context: List<ChatTurn>): LLMResult = LLMResult.Unavailable
 }
 
 /**
@@ -22,28 +24,58 @@ interface LLMBackend {
 class LocalBackend(
     private val context: Context,
     private val modelPath: String? = null,
+    private val chatModelPath: String? = null,
     private val geminiKey: String? = null,
     private val openaiKey: String? = null,
     private val anthropicKey: String? = null
 ) : LLMBackend {
 
     private val tag = "LocalBackend"
+    @Volatile private var chatRuntime: GemmaChatRuntime? = null
 
-    override suspend fun complete(prompt: String, context: List<ChatTurn>): LLMResult {
-        // 1. Try on-device LiteRT model
-        val modelResult = modelPath?.let { tryOnDevice(it, prompt, context) }
-        if (modelResult != null && modelResult.isNotBlank()) {
-            return LLMResult.Text(modelResult)
+    override suspend fun complete(
+        prompt: String,
+        context: List<ChatTurn>,
+        memories: List<String>
+    ): LLMResult {
+        // Prefer the full conversational Gemma model on-device.
+        val localPath = chatModelPath
+        if (!localPath.isNullOrBlank()) {
+            val localAnswer = tryGemmaChat(localPath, prompt, context, memories)
+            if (!localAnswer.isNullOrBlank()) return LLMResult.Text(localAnswer)
         }
 
-        // 2. Try BYO cloud keys
-        val cloudResult = tryCloud(prompt, context)
-        if (cloudResult != null && cloudResult.isNotBlank()) {
-            return LLMResult.Text(cloudResult)
-        }
+        // Optional cloud fallback, only when the user configured a provider key.
+        val cloudAnswer = tryCloud(prompt, context)
+        if (!cloudAnswer.isNullOrBlank()) return LLMResult.Text(cloudAnswer)
 
-        Log.w(tag, "No local model or cloud keys available")
+        Log.w(tag, "No chat model installed and no cloud provider configured")
         return LLMResult.Unavailable
+    }
+
+    override suspend fun completeTool(prompt: String, context: List<ChatTurn>): LLMResult {
+        val path = modelPath ?: return LLMResult.Unavailable
+        val result = tryOnDevice(path, prompt, context)
+        return if (result.isNullOrBlank()) LLMResult.Unavailable else LLMResult.Text(result)
+    }
+
+    private suspend fun tryGemmaChat(
+        path: String, prompt: String, history: List<ChatTurn>, memories: List<String>
+    ): String? = try {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val runtime = chatRuntime ?: synchronized(this@LocalBackend) {
+                chatRuntime ?: GemmaChatRuntime(context, path).also { chatRuntime = it }
+            }
+            runtime.complete(prompt, history, memories)
+        }
+    } catch (e: Exception) {
+        Log.e(tag, "Gemma 4 chat inference failed: ${e.message}", e)
+        null
+    }
+
+    fun close() {
+        runCatching { chatRuntime?.close() }
+        chatRuntime = null
     }
 
     private suspend fun tryOnDevice(modelPath: String, prompt: String, ctx: List<ChatTurn>): String? {
