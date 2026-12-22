@@ -33,6 +33,7 @@ import com.jarvis.app.core.trigger.TriggerSource
 import com.jarvis.app.core.trigger.TriggerType
 import com.jarvis.app.ui.ChatMessage
 import com.jarvis.app.ui.ChatScreen
+import com.jarvis.app.ui.ChatModelActions
 import com.jarvis.app.ui.MessageSender
 import com.jarvis.app.ui.VoiceOrbState
 import java.text.SimpleDateFormat
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var agentConfig: AgentConfigRepository
 
     private val _messages = mutableStateListOf<ChatMessage>()
+    private var _chatDownloadProgress by mutableStateOf<Int?>(null)
     private var _orbState by mutableStateOf(VoiceOrbState.IDLE)
     private var _connectionStatus by mutableStateOf("● Ready")
 
@@ -111,6 +113,7 @@ class MainActivity : ComponentActivity() {
         llmBackend = LocalBackend(
             context = this,
             modelPath = toolModelPath,
+            chatModelPath = java.io.File(filesDir, ModelDownloader.CHAT_MODEL_FILENAME).absolutePath,
             geminiKey = BuildConfig.JARVIS_GEMINI_API_KEY.ifEmpty { null },
             openaiKey = BuildConfig.JARVIS_OPENAI_API_KEY.ifEmpty { null },
             anthropicKey = BuildConfig.JARVIS_ANTHROPIC_API_KEY.ifEmpty { null }
@@ -155,6 +158,7 @@ class MainActivity : ComponentActivity() {
                 com.jarvis.app.ui.SettingsScreen(
                     config = agentConfig,
                     toolModelActions = buildToolModelActions(),
+                    chatModelActions = buildChatModelActions(),
                     onBack = { showSettings = false }
                 )
             } else {
@@ -190,6 +194,31 @@ class MainActivity : ComponentActivity() {
             onDelete = { m -> java.io.File(filesDir, m.fileName).delete() },
             isDownloaded = { m -> java.io.File(filesDir, m.fileName).let { it.exists() && it.length() > 0 } },
             downloadProgress = { name -> _downloadProgress[name] }
+        )
+    }
+
+    private fun buildChatModelActions(): ChatModelActions {
+        val downloader = ModelDownloader(this)
+        return ChatModelActions(
+            onDownload = {
+                _chatDownloadProgress = 0
+                downloader.downloadTo(
+                    ModelDownloader.CHAT_MODEL_URL,
+                    ModelDownloader.CHAT_MODEL_FILENAME,
+                    object : com.jarvis.app.core.model.ModelDownloadCallback {
+                        override fun onProgress(state: com.jarvis.app.core.model.DownloadState) {
+                            runOnUiThread { _chatDownloadProgress = state.progress }
+                        }
+                        override fun onComplete(file: java.io.File?) {
+                            runOnUiThread { _chatDownloadProgress = null }
+                        }
+                    }
+                )
+            },
+            isDownloaded = {
+                java.io.File(filesDir, ModelDownloader.CHAT_MODEL_FILENAME).let { it.exists() && it.length() > 0 }
+            },
+            downloadProgress = { _chatDownloadProgress }
         )
     }
 
@@ -271,6 +300,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         speechToText.destroy()
+        llmBackend.close()
         audioFeedback.release()
         ttsEngine.shutdown()
         voiceSession.stopSession()
