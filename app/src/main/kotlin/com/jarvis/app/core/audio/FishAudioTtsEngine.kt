@@ -37,6 +37,7 @@ class FishAudioTtsEngine(
 
     override fun speak(text: String, queueMode: Int, onDone: (() -> Unit)?) {
         if (text.isBlank()) return
+        fallback.stopSpeaking()
         stopFishOnly()
         val key = apiKeyProvider()?.trim().orEmpty()
         if (key.isBlank()) {
@@ -59,11 +60,15 @@ class FishAudioTtsEngine(
                 media.setDataSource(audioFile.absolutePath)
                 media.setOnCompletionListener {
                     releasePlayer()
+                    currentFile?.delete()
+                    currentFile = null
                     this@FishAudioTtsEngine.onDone?.invoke()
                     this@FishAudioTtsEngine.onDone = null
                 }
                 media.setOnErrorListener { _, _, _ ->
                     releasePlayer()
+                    currentFile?.delete()
+                    currentFile = null
                     fallback.speak(text, TextToSpeech.QUEUE_FLUSH, this@FishAudioTtsEngine.onDone)
                     this@FishAudioTtsEngine.onDone = null
                     true
